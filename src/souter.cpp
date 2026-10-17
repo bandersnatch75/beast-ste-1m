@@ -1627,7 +1627,8 @@ static inline s16 fond_col(s16 cam)
 #endif
 }
 
-// commandes : joystick (port 1) ou clavier (fleches, Espace = feu ; D : coup recu, essai)
+// commandes : joystick (port 1), joypad du port A (src/joypad.h) ou clavier (fleches, Espace = feu)
+#include "joypad.h"
 static u8 __attribute__((unused)) commandes()
 {
 	u8 j = joy1;
@@ -1640,6 +1641,12 @@ static u8 __attribute__((unused)) commandes()
 	if (key_states[0x4d])
 		j |= J_DROITE;
 	if (key_states[0x39])
+		j |= J_FEU;
+	pad_lire();									// joypad du port A (src/joypad.h) : directions, A = feu, B = saut,
+	j |= pad_dir;								//  C = saut puis coup de pied (feu une fois en l'air)
+	if (pad_boutons & (PAD_B | PAD_C))
+		j |= J_HAUT;
+	if ((pad_boutons & PAD_C) && saut)
 		j |= J_FEU;
 	if ((j & (J_GAUCHE | J_DROITE)) == (J_GAUCHE | J_DROITE))
 		j &= ~J_GAUCHE;

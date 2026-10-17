@@ -81,7 +81,7 @@ press.
 3. CONTROLS
 ------------------------------------------------------------------------------
 
-Joystick (port 1) or keyboard (arrow keys):
+Joystick (port 1), STE / Jaguar joypad (port A) or keyboard (arrow keys):
 
   Left / right        walk (the scenery scrolls)
   Up                  jump; climb a ladder, go through a door
@@ -93,6 +93,9 @@ Joystick (port 1) or keyboard (arrow keys):
                       to the title screen); on the title screen: back to
                       the desktop
 
+Joypad: A = fire, B = jump, C = jump then flying kick; on the title
+screen, keys 1 / 2 / 3 = difficulty.
+
 During the introduction: fire, Space or Return to skip to the painting,
 Esc to skip the introduction.
 
@@ -102,7 +105,7 @@ Esc to skip the introduction.
 ------------------------------------------------------------------------------
 
 Below the BEAST logo, the DIFFICULTY selector:
-  left / right (or keys 1 / 2 / 3) = change the value,
+  left / right (or keys 1 / 2 / 3, also on the joypad) = change the value,
   fire = start the game.
 
   Normal       as in the original.
@@ -149,7 +152,6 @@ Below the BEAST logo, the DIFFICULTY selector:
     restored).
 
 Notes (development version):
-  - the STE / Jaguar joypad is not read yet (joystick and keyboard only);
   - several configurations have only been tested under emulation (real
     machines: TOS versions, Mega STE, monochrome monitor).
 

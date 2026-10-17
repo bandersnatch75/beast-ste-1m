@@ -485,6 +485,11 @@ static bool intro_vbl()							// une VBL ; true : bouton, Espace, Entree ou Echa
 	u32 v = pcs_vbls;
 	while (pcs_vbls == v) { }
 	long e = pcs_entree();
+	static bool pad_prec = true;				// joypad : A, sur l'appui seulement (comme les touches)
+	bool a = pad_feu(false);
+	if (a && !pad_prec)
+		e |= 1;
+	pad_prec = a;
 	if (e & 2)
 		intro_echap = true;
 	return (e & 3) != 0;
@@ -637,6 +642,11 @@ static bool tabl16_vbl()						// une VBL (du TOS) ; true : bouton, Espace, Entre
 	u32 v = *(volatile u32 *)0x462;
 	while (*(volatile u32 *)0x462 == v) { }
 	long e = pcs_entree();
+	static bool pad_prec = true;				// joypad : A, sur l'appui seulement (comme les touches)
+	bool a = pad_feu(false);
+	if (a && !pad_prec)
+		e |= 1;
+	pad_prec = a;
 	if (e & 2)
 		intro_echap = true;
 	return (e & 3) != 0;
@@ -849,7 +859,7 @@ static void ecran_fin(bool jingle = true)
 			attendre_vbl(1);
 			if (key_states[1])
 				break;
-			bool feu = (joy1 & 0x80) || key_states[0x39];
+			bool feu = (joy1 & 0x80) || key_states[0x39] || pad_feu();
 			if (!feu)
 				relache = true;
 			else if (relache)
@@ -924,7 +934,7 @@ static void ecran_felicitations()
 #endif
 			if (key_states[1])
 				break;
-			bool feu = (joy1 & 0x80) || key_states[0x39];
+			bool feu = (joy1 & 0x80) || key_states[0x39] || pad_feu();
 			if (!feu)
 				relache = true;
 			else if (relache)
@@ -1042,7 +1052,7 @@ static void charg_vbl()
 		charg.partie = false;
 		charg.fini = true;
 	}
-	bool feu = (joy1 & 0x80) || key_states[0x39];
+	bool feu = (joy1 & 0x80) || key_states[0x39] || pad_feu();
 	if (!feu)
 		charg.relache = true;					// (bouton de l'ecran de titre encore tenu)
 	else if (charg.relache)
@@ -1737,8 +1747,8 @@ static s16 titre_tick(u8 j)
 		d = d < 2 ? d + 1 : 0;
 	static const u8 chiffres[3][2] = { { 0x6d, 0x02 }, { 0x6e, 0x03 }, { 0x6f, 0x04 } };	// pave, rangee : 1-3
 	for (s16 k = 0; k < 3; k++)
-		if (key_states[chiffres[k][0]] || key_states[chiffres[k][1]])
-			d = k;
+		if (key_states[chiffres[k][0]] || key_states[chiffres[k][1]] || (pad_touches & (2 << k)))	// (joypad : 1-3,
+			d = k;																			//  pad_touches de commandes())
 	if (d != difficulte)
 	{
 		difficulte = d;

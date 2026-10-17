@@ -52,3 +52,7 @@
   ou d'usure genants ? le moteur reste allume ?), le GEMDOS relit bien la nouvelle (`disque_changement`, src/disque.s),
   aucun "Data on disk may be damaged" ; une disquette ejectee pendant une lecture ; un lecteur externe (B:) n'est pas
   gere. Durees de chargement reelles (sous Hatari, lecteur emule : ~50 s pour la plaine).
+- **Joypad STE / Jaguar (port A)** (2026-10-17, `src/joypad.h`) : sur un STE / Mega STE avec un joypad Jaguar (ou
+  STE) dans le port A : directions, A = feu (coups de poing, ecrans), B = saut, C = saut puis coup de pied, touches
+  1-3 au titre ; sans joypad branche : aucune commande fantome ; pas de trait de couleur pendant l'intro PhotoChrome
+  (le joypad y est lu sans masquer les interruptions).
