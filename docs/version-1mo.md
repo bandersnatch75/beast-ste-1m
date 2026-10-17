@@ -585,4 +585,7 @@ objet_e a celles retournees) : 13 780 lignes, 0 difference, 0 dessin avec une va
 | C | 1,35 VBL | 2,96 VBL | 176 / 459 |
 | assembleur | 0,74 | 2,30 | 417 / 583 |
 | + variantes a la demande | 0,62 | 2,18 | 502 / 613 |
+| + bord droit par un OU des colonnes du masque (au lieu de chaque ligne bit a bit) | 0,53 | 2,10 | 573 / 638 |
 | (a droite, PLAINEFD) | 0,33 | 2,05 | 618 / 653 |
+Reste ~0,2 VBL par changement d'image : le retournement lui-meme (~30 cycles par octet, table de 256 octets) ; aller
+plus loin demanderait de la memoire (table de 128 Ko, ou un second tampon pour preparer l'image suivante).

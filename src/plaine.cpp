@@ -2064,24 +2064,47 @@ static const u8 *heros_retourne(s16 img, s16 img_n, u8 *buf, s32 taille, s16 &de
 		}
 		if (fin > taille)
 			return 0;
-		s16 col = 0;								// colonne a droite du dernier pixel de l'image
-		for (s16 y = 0; y < h; y++)
-			for (s16 g = w; g >= 1; g--)
+		s16 col = 0;								// colonne a droite du dernier pixel de l'image : le dernier groupe non vide
+		for (s16 g = w; g >= 1 && !col; g--)	//  (OU de ses mots du masque), son dernier pixel
+		{
+			u16 m = 0;
+			const u16 *mg = ms + g;
+			for (s16 y = 0; y < h; y++, mg += w + 2)
+				m |= *mg;
+			if (m)
 			{
-				u16 m = ms[(s32)y * (w + 2) + g];
-				if (m)
+				col = (s16)(16 * g);
+				while (!(m & 1))
 				{
-					s16 c = 16 * g;
-					while (!(m & 1))
-					{
-						m >>= 1;
-						c--;
-					}
-					if (c > col)
-						col = c;
-					break;
+					m >>= 1;
+					col--;
 				}
 			}
+		}
+#ifdef RETOURNE_VERIF
+		{											// (verification : la recherche d'avant)
+			s16 c0 = 0;
+			for (s16 y = 0; y < h; y++)
+				for (s16 g = w; g >= 1; g--)
+				{
+					u16 m = ms[(s32)y * (w + 2) + g];
+					if (m)
+					{
+						s16 c = 16 * g;
+						while (!(m & 1))
+						{
+							m >>= 1;
+							c--;
+						}
+						if (c > c0)
+							c0 = c;
+						break;
+					}
+				}
+			if (c0 != col)
+				retourne_erreurs++;
+		}
+#endif
 		for (s16 k = 0; k < OB_ENTREE; k++)
 			buf[k] = ef[k];
 		*(u32 *)(buf + 4) = om;
