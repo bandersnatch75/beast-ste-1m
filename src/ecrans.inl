@@ -300,6 +300,7 @@ static bool charger_images(s16 i0, s16 i1)
 
 static bool charger_intro()
 {
+	DISQUE_VOULU(1);
 #ifdef INTRO_1M									// (1 Mo : la musique, puis PSY et REFL ; TITRE et le tableau pendant le noir
 	intro_son = lire_fichier("SONIN1M.BIN", &intro_t_corr);	//  qui suit REFL : intro_paire2)
 	intro_corr = lire_fichier("SONINTRO.COR", &intro_t_corr);
@@ -666,18 +667,39 @@ static void intro()
 //	par la liste d'affichage : une liste sans entree (ligne 0 : adresse ; palette : liste_pal0). Fichiers lus a la
 //	mort (memoire : ~110 Ko de moins en permanence).
 
+static const s32 IMG_MAX = 32032 + 256;		// image compressee de 32032 octets (palette, image) : decompression sur
+												//  place, le flux un peu au-dela (lzm : ecart + flux)
 static const s16 FIN_ATTENTE = 60 * 50, FIN_PALIER = 4, FIN_JINGLE = 175;	// (jingle : 3,5 s)
 static u16 crane_pal[16][16];					// paliers 0 (l'image) a 15 (noir)
 static volatile u16 liste_crane[LISTE_ENTETE + 2];
 
 // a la mort, dans les copies du fond (fond0b_bloc, 192 Ko, recopiees ensuite) : crane (32 Ko, de quoi afficher), puis
 // la banque son de fin et ses corrections (corrigee a chaque fois : image neuve)
-static long lire_dans(const char *nom, u8 *d, long max)
+// fichier nom dans d (au plus max octets ; compresse : lzm, decompresse sur place) ; -1 : illisible ; demander : si absent,
+// demander sa disquette (version disquettes ; non : un fichier facultatif, la musique de fin)
+static long lire_dans(const char *nom, u8 *d, long max, bool demander = true)
 {
-	long f = Fopen(nom, 0);
+	long f = demander ? ouvrir(nom) : Fopen(nom, 0);
 	if (f < 0)
 		return -1;
-	long n = Fread((short)f, max, d);
+	u32 tete[3];
+	long n;
+	if (Fread((short)f, 12, tete) == 12 && tete[0] == 0x4c5a4d31)	// "LZM1" : taille, ecart, flux
+	{
+		long flux = Fseek(0, (short)f, 2) - 12;
+		Fseek(12, (short)f, 0);
+		n = (long)tete[1];
+		long e = (long)tete[2];
+		if (n > max || e + flux > max || Fread((short)f, flux, d + e) != flux)
+			n = -1;
+		else
+			lzm_depack(d + e, d, (u32)n);
+	}
+	else
+	{
+		Fseek(0, (short)f, 0);
+		n = Fread((short)f, max, d);
+	}
 	Fclose((short)f);
 	return n;
 }
@@ -720,30 +742,36 @@ static void ecran_fin(bool jingle = true)
 #ifdef FOND0B_REDUIT
 	u8 *fs = fond0b_bloc, *fc = fs + 80000;
 	static_assert((s32)NB_TAMPONS * (FB_Y1 - FB_Y0) * FOND0_LIGNE >= 80000 + 4096, "ecran_fin : musique de fin");
-	static_assert(RUBAN_TAILLE - 255 >= 32000, "ecran_fin : crane");
+	static_assert(RUBAN_TAILLE - 255 >= IMG_MAX, "ecran_fin : crane");
 #else
 	u8 *fs = crane + 32000, *fc = fs + 80000;
 #endif
 	long nc = -1;
-	bool ok = lire_dans("CRANE.BIN", (u8 *)crane_pal[0], 32) == 32 && lire_dans("CRANE.BIN", crane, 32032) == 32032;
+	bool ok = lire_dans("CRANE.BIN", crane, IMG_MAX) == 32032;	// (compresse : une seule lecture, palette en tete)
+	bool musique = false;
 	if (ok)
 	{
+		for (s16 c = 0; c < 16; c++)
+			crane_pal[0][c] = ((const u16 *)crane)[c];
 		for (s16 k = 0; k < 32000; k++)			// (l'image apres la palette)
 			crane[k] = crane[k + 32];
-		ok = lire_dans("SONFIN.BIN", fs, 80000) > 0 && (nc = lire_dans("SONFIN.COR", fc, 4096)) > 0;
+		musique = lire_dans("SONFIN.BIN", fs, 80000, false) > 0 && (nc = lire_dans("SONFIN.COR", fc, 4096, false)) > 0;
 	}
 	if (ok)
 	{
 		for (s16 k = 1; k < 16; k++)
 			for (s16 c = 0; c < 16; c++)
 				crane_pal[k][c] = fondu_ste(crane_pal[0][c], k);
-		son_init(fs, fc, nc / 6, son_tampons, SON_FREQ);
+		if (musique)
+			son_init(fs, fc, nc / 6, son_tampons, SON_FREQ);
+		else									// (version disquettes : la musique de fin n'est que sur la disquette 3 ;
+			son_init(son_image, son_corr, 0, son_tampons, SON_FREQ);	//  ailleurs, le jingle de mort de la plaine)
 		for (s16 k = 15; k >= 0; k--)			// fondu d'entree
 		{
 			attendre_vbl(FIN_PALIER);
 			*(const u16 *volatile *)&liste_pal0 = crane_pal[k];
 		}
-		son_musique(0);							// musique de fin ($2a2ca), jusqu'a son dernier temps
+		son_musique(0);							// musique de fin ($2a2ca), jusqu'a son dernier temps (sans elle : le jingle)
 		bool relache = false;					// bouton : il faut l'avoir relache (tenu a la mort)
 		for (s16 v = 0; v < FIN_ATTENTE; v++)
 		{
@@ -800,8 +828,10 @@ static void ecran_felicitations()
 	liste_attente = (u8 *)l;
 	while (*(u8 *volatile *)&liste_active != (u8 *)l) { }
 	attendre_vbl(1);
-	if (lire_dans("FELIC.BIN", (u8 *)crane_pal[0], 32) == 32 && lire_dans("FELIC.BIN", img, 32032) == 32032)
+	if (lire_dans("FELIC.BIN", img, IMG_MAX) == 32032)	// (compresse : une seule lecture, palette en tete)
 	{
+		for (s16 c = 0; c < 16; c++)
+			crane_pal[0][c] = ((const u16 *)img)[c];
 		for (s16 k = 0; k < 32000; k++)			// (l'image apres la palette)
 			img[k] = img[k + 32];
 		for (s16 k = 1; k < 16; k++)
@@ -881,7 +911,7 @@ static inline void liste_ecran(u16 *l, const u8 *ecran, const u16 *palette)
 // le jeu lit et decompresse (src/fichier.h) ; charg_fin attend la fin de l'ecran. L'ecran : 32000 octets + le fichier
 // (CHARG_ZONE), hors de ce qui est lu pendant ce temps (sortie d'un souterrain : fond0b_bloc, alloue en premier par
 // plaine_charger ; entree : en haut du tas, retire du tas le temps du chargement : charg_entree).
-static const s32 CHARG_ZONE = 32000 + 22 * 1024;
+static const s32 CHARG_ZONE = 32000 + 26 * 1024;	// (version disquettes : le message de la fin, DISQUE_MSG)
 static const s32 CHARG_TETE = 19 * 2, CHARG_IMAGE = (s32)CHARG_H * CHARG_G * 8;	// fichier : palette (16), couleur du
 																			//  texte, octets par ligne de la bande, derniere VBL ;
 																			//  image ; bande du texte
@@ -893,24 +923,42 @@ static struct
 	u16 bande, fin, v;
 	bool partie, relache, echap, copie_fond0b;
 	volatile bool fini;
+	const u16 *volatile message;				// (version disquettes) bande fixe a montrer a la place du texte, meme
+	volatile bool retracer;						//  l'ecran fini (toujours montre) ; retracer : le texte une fois ensuite
 } charg;
 
 // a chaque VBL (interruption) : texte de la VBL v (bits 2v + 2 a 2v + 577 de la bande), bouton, Echap
 static void charg_vbl()
 {
-	if (charg.fini)
+	const u16 *m = charg.message;
+	if (charg.fini && !m && !charg.retracer)
 		return;
 	u16 v = charg.v;
+	u16 *dl = (u16 *)(charg.ecran + 160 * CHARG_TXT_Y) + 2 * CHARG_TXT_G0;
+	if (m)										// (version disquettes : "INSERT DISK", fixe ; le texte reprend ensuite)
+	{
+		for (s16 y = 0; y < CHARG_TXT_H; y++, dl += 80)
+		{
+			u16 *d = dl;
+			for (s16 k = 0; k < CHARG_TXT_G; k++, d += 2)
+				*d = *m++;
+		}
+		return;
+	}
 	u16 o = (u16)(2 * v + 2);
 	const u16 *s0 = (const u16 *)charg.txt + (o >> 4);
 	u16 dec = (u16)(16 - (o & 15));
-	u16 *dl = (u16 *)(charg.ecran + 160 * CHARG_TXT_Y) + 2 * CHARG_TXT_G0;
 	for (s16 y = 0; y < CHARG_TXT_H; y++, s0 += charg.bande / 2, dl += 80)
 	{
 		const u16 *s = s0;
 		u16 *d = dl;
 		for (s16 k = 0; k < CHARG_TXT_G; k++, s++, d += 2)
 			*d = (u16)(*(const u32 *)s >> dec);
+	}
+	if (charg.fini)								// (texte fige, apres le message)
+	{
+		charg.retracer = false;
+		return;
 	}
 #ifdef CHARG_AUTO
 	if (v == CHARG_AUTO)						// (test : fin apres CHARG_AUTO VBL)
@@ -933,9 +981,32 @@ static void charg_vbl()
 }
 
 // l'ecran nom (CHARG_ZONE octets a ecran) ; false : fichier illisible (ecran noir, charg_fin rend la partie)
+// liste de l'ecran de chargement : ecran, palette de l'image, couleur du texte (lignes 175-191 en moyenne resolution)
+static void charg_liste(u8 *ecran, const u16 *palette, u16 coul)
+{
+	u16 *l = liste_charg;						// changements de resolution (lignes 175 et 192)
+	code_t c = { l + LISTE_ENTETE, 0 };
+	etat_liste es = { 0, 0, 0, 0 };
+	entree(c, l, es, CHARG_TXT_Y, (u16)(u32)(ecran + 160 * CHARG_TXT_Y));
+	c.octet(1, 0x8260);							// moyenne resolution
+	c.mot_(coul, 0x8242);
+	fin_entree(c, es);
+	entree(c, l, es, CHARG_TXT_Y + CHARG_TXT_H + 1, (u16)(u32)(ecran + 160 * (CHARG_TXT_Y + CHARG_TXT_H + 1)));
+	c.octet(0, 0x8260);							// basse resolution
+	fin_entree(c, es);
+	liste_ecran(l, ecran, palette);				// palette de l'image d'un coup (comme l'original)
+}
+
+#ifdef DISQUETTES
+static u8 *disque_ecran;						// zone de l'ecran de chargement en preparation (charg_debut), 0 : aucune
+#endif
+
 static bool charg_debut(const char *nom, u8 *ecran)
 {
 	static const u16 noir[16] = { 0 };
+#ifdef DISQUETTES
+	disque_ecran = ecran;						// (son fichier peut etre sur la disquette demandee : disque_attendre)
+#endif
 	charg.ecran = ecran;
 	charg.copie_fond0b = ecran == fond0b_bloc;
 	charg.partie = true;
@@ -962,21 +1033,13 @@ static bool charg_debut(const char *nom, u8 *ecran)
 		for (s16 k = 0; k < 2 * CHARG_G; k++)
 			*d++ = *img++;
 	}
-	u16 *l = liste_charg;						// changements de resolution (lignes 175 et 192)
-	code_t c = { l + LISTE_ENTETE, 0 };
-	etat_liste es = { 0, 0, 0, 0 };
-	entree(c, l, es, CHARG_TXT_Y, (u16)(u32)(ecran + 160 * CHARG_TXT_Y));
-	c.octet(1, 0x8260);							// moyenne resolution
-	c.mot_(coul, 0x8242);
-	fin_entree(c, es);
-	entree(c, l, es, CHARG_TXT_Y + CHARG_TXT_H + 1, (u16)(u32)(ecran + 160 * (CHARG_TXT_Y + CHARG_TXT_H + 1)));
-	c.octet(0, 0x8260);							// basse resolution
-	fin_entree(c, es);
-	liste_ecran(l, ecran, f);					// palette de l'image d'un coup (comme l'original)
+	charg_liste(ecran, f, coul);
 	charg.v = 0;
 	charg.relache = charg.echap = false;
+	charg.message = 0;
+	charg.retracer = false;
 	charg.fini = false;
-	montrer_liste(l);
+	montrer_liste(liste_charg);
 	vbl_texte = (void *)charg_vbl;
 	return true;
 }
@@ -986,6 +1049,9 @@ static bool charg_fin()
 {
 	while (!charg.fini) { }
 	vbl_texte = 0;
+#ifdef DISQUETTES
+	disque_ecran = 0;
+#endif
 	montrer_liste(liste_noire);
 	attendre_vbl(1);
 	*(volatile u8 *)0xffff8260 = 0;				// (basse resolution, si la liste a ete quittee entre les lignes 175 et 191)
@@ -1000,6 +1066,86 @@ static bool ecran_chargement(const char *nom)
 	charg_debut(nom, fond0b_bloc);
 	return charg_fin();
 }
+
+#ifdef DISQUETTES
+// Version disquettes (docs/disquettes.md) : changement de disquette. Chaque disquette a son marqueur BEAST1M.Dn ;
+// DISQUE.BIN (make_ecrans.py disque) : couleur du texte, puis les bandes fixes (16 lignes de CHARG_TXT_G mots) "Please
+// insert disk one / two / three", dans la police des ecrans de chargement. Le message remplace le texte de l'ecran de
+// chargement en cours, sinon il est seul sur un ecran noir (dans la zone de l'ecran en preparation, ou en haut du
+// tas, libre a ce moment : les allocations suivent la lecture du fichier) ; la disquette est cherchee toutes les
+// DISQUE_ATTENTE VBL.
+static const s32 DISQUE_MSG = CHARG_ZONE - 4096;	// DISQUE.BIN : a la fin de la zone (apres le fichier de l'ecran)
+static const s32 DISQUE_BOOT = DISQUE_MSG - 512;	// secteur de demarrage lu (Floprd)
+static const s16 DISQUE_ATTENTE = 25;
+extern "C" void disque_changement();			// (src/disque.s)
+
+// la disquette n est-elle dans le lecteur A: ? Son secteur de demarrage, lu directement (le GEMDOS garde le
+// repertoire de la precedente : le VBL du TOS, qui voit les changements, ne tourne pas pendant le jeu) : octets 8-10
+// "B1n" (tools-py/disquettes.py)
+static bool disque_dans_lecteur(s16 n, u8 *tampon)
+{
+	return Floprd(tampon, 0L, 0, 1, 0, 0, 1) == 0 && tampon[8] == 'B' && tampon[9] == '1' && tampon[10] == n;
+}
+
+static bool disque_marqueur(s16 n)
+{
+	char m[] = "BEAST1M.D0";
+	m[9] = (char)('0' + n);
+	long f = Fopen(m, 0);
+	if (f < 0)
+		return false;
+	Fclose((short)f);
+	return true;
+}
+
+static bool disque_attendre()
+{
+	s16 n = disque_voulu;
+	if (n < 1 || n > 3 || disque_marqueur(n))	// (la bonne disquette est la : le fichier manque vraiment)
+		return false;
+	bool en_charg = vbl_texte == (void *)charg_vbl;	// (l'ecran de chargement est montre, son texte fini ou non)
+	u8 *ecran = en_charg ? charg.ecran : disque_ecran ? disque_ecran : tas + ((tas_taille - CHARG_ZONE) & ~255);
+	u16 *msg = (u16 *)(ecran + DISQUE_MSG);
+	long nm = lire_dans("DISQUE.BIN", (u8 *)msg, 4096, false);
+	const u16 *bande = nm >= 2 + 3 * CHARG_TXT_H * CHARG_TXT_G * 2 ? msg + 1 + (n - 1) * CHARG_TXT_H * CHARG_TXT_G : 0;
+	static const u16 noir_msg[16] = { 0 };
+	if (en_charg)
+		charg.message = bande;
+	else if (bande)								// ecran noir et le message
+	{
+		u32 *e = (u32 *)ecran;
+		for (s16 k = 0; k < 8000; k++)
+			e[k] = 0;
+		charg_liste(ecran, noir_msg, msg[0]);
+		charg.ecran = ecran;
+		charg.message = bande;
+		charg.fini = false;
+		montrer_liste(liste_charg);
+		vbl_texte = (void *)charg_vbl;
+	}
+	do
+		attendre_vbl(DISQUE_ATTENTE);
+	while (!disque_dans_lecteur(n, ecran + DISQUE_BOOT));
+	disque_changement();						// (le GEMDOS relira son repertoire)
+	if (en_charg)
+	{
+		charg.retracer = true;					// (texte fini : celui d'avant, une fois)
+		charg.message = 0;
+	}
+	else if (bande)
+	{
+		charg.fini = true;
+		vbl_texte = 0;
+		charg.message = 0;
+		liste_noire[0] = 0;
+		liste_ecran(liste_noire, ecran, noir_msg);
+		montrer_liste(liste_noire);
+		attendre_vbl(1);
+		*(volatile u8 *)0xffff8260 = 0;			// (basse resolution)
+	}
+	return true;
+}
+#endif
 
 // ---------------------------------------------------------------------------------------------------------------------
 //	Ecran de titre (beast-falcon src/attract.i, attract mode de l'original loc_2a4b8) : la plaine qui defile comme une
@@ -1098,6 +1244,7 @@ static void entree_objet(u8 *e8, s16 w, s16 h, u32 o_masque, u32 o_plans)
 static bool charger_titre()
 {
 	long t;
+	DISQUE_VOULU(1);
 #ifdef PLAINE_1M								// (1 Mo : dans la region des images de zone ; la palette du jeu y est copiee,
 	region_pos = region_deb;					//  celle d'origine = celle du jeu sauf les lignes du bandeau)
 	zone_objets = -1;							// (images de zone a relire en sortant : titre_sortir)

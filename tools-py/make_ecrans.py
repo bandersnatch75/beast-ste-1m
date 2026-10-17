@@ -194,6 +194,36 @@ def chargement(texte):
             + image + np.packbits(bande, axis=1).tobytes())
 
 
+DISQUE_TEXTES = ["Please insert disk one", "Please insert disk two", "Please insert disk three"]
+
+
+def disque():
+    """DISQUE.BIN (version disquettes, src/ecrans.inl disque_attendre) : couleur du texte (mot), puis pour chaque
+    disquette une bande fixe de 16 lignes de 36 mots (576 pixels, x 32 a 607 en moyenne resolution) : le message
+    centre, dans la police des ecrans de chargement (majuscules 16 px, minuscules et espace 10 px)."""
+    police = open(os.path.join(fa.EXTRACTED, "jeu", "385d8.bin"), "rb").read()
+    minus = np.unpackbits(np.frombuffer(police[:640], np.uint8)).reshape(16, 320)
+    majus = np.unpackbits(np.frombuffer(police[640:], np.uint8)).reshape(16, 416)
+    out = struct.pack(">H", ste12(CHARG_TEXTE_COUL))
+    for texte in DISQUE_TEXTES:
+        gl = []
+        for ch in texte:
+            if ch.isupper():
+                k = ord(ch) - ord("A")
+                gl.append(majus[:, k * 16:k * 16 + 16])
+            else:
+                k = 26 if ch == " " else ord(ch) - ord("a")
+                gl.append(minus[:, k * 10:k * 10 + 10])
+        larg = sum(g.shape[1] for g in gl)
+        bande = np.zeros((16, 576), np.uint8)
+        x = (576 - larg) // 2
+        for g in gl:
+            bande[:, x:x + g.shape[1]] |= g
+            x += g.shape[1]
+        out += np.packbits(bande, axis=1).tobytes()
+    return out
+
+
 BANDE = 97                     # bandeau fixe de l ecran de titre (ciel fige, lune, logo) : lignes 0-96 (tout le ciel)
 LOGO_ECHELLE = 0.70
 LOGO_Y = 1
@@ -329,6 +359,8 @@ def main():
         f.write(felic())
     with open(os.path.join(sortie, "TITREL.BIN"), "wb") as f:
         f.write(logo())
+    with open(os.path.join(sortie, "DISQUE.BIN"), "wb") as f:
+        f.write(disque())
     with open(os.path.join(sortie, "titre.h"), "w") as f:
         f.write("// genere par tools-py/make_ecrans.py - ne pas modifier\n")
         f.write(f"static const s16 TITRE_BANDE = {BANDE};\t\t// bandeau fixe de l'ecran de titre (lignes)\n")

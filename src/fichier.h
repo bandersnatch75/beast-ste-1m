@@ -11,6 +11,29 @@ void fond_versions_pas(u8 *fond, u32 lignes, u32 pas_ligne, u32 pas_version, u32
 void fond_version_une(u8 *fond, u32 lignes, u32 pas_ligne, u32 ecart, u32 s);
 }
 
+// Version disquettes (le jeu complet et le module des souterrains : docs/disquettes.md) : un fichier absent, alors que
+// la disquette attendue (disque_voulu : 1 intro, titre, plaine ; 2 arbre, puits, jetpack ; 3 chateau, zone 10) n'est
+// pas dans le lecteur, la fait demander (disque_attendre, ecrans.inl ; module : par la table du jeu), puis relire
+#if (defined(PLAINE_1M) && ECRANS) || defined(SOUTER_OVL)
+#define DISQUETTES
+#endif
+#if defined(DISQUETTES) && !defined(SOUTER_OVL)
+static s16 disque_voulu;						// disquette des donnees en cours de lecture (0 : pas de demande)
+static bool disque_attendre();					// (ecrans.inl) true : elle n'etait pas la, elle est demandee et inseree
+#define DISQUE_VOULU(n) (disque_voulu = (n))
+#else
+#define DISQUE_VOULU(n) ((void)0)
+#endif
+static long ouvrir(const char *nom)
+{
+	long f = Fopen(nom, 0);
+#ifdef DISQUETTES
+	while (f < 0 && disque_attendre())
+		f = Fopen(nom, 0);
+#endif
+	return f;
+}
+
 #ifdef CHRONO_LECTURE
 // mesure (BENCH, console TOS ; aussi en $220 : derniere lecture, decompression, fond) en 1/200 s (_hz_200, $4ba : lu
 // en superviseur)
@@ -26,7 +49,7 @@ void fond_version_une(u8 *fond, u32 lignes, u32 pas_ligne, u32 ecart, u32 s);
 // des donnees (BENCH), a comparer a celle du fichier d'origine
 static u8 *lire_fichier(const char *nom, long *taille)
 {
-	long f = Fopen(nom, 0);
+	long f = ouvrir(nom);
 	if (f < 0)
 		return 0;
 	u32 tete[3];

@@ -2876,6 +2876,10 @@ static void arbre_tick(u8 j)
 			g_fin();
 		return;
 	}
+#ifdef MORT_AUTO
+	if (a_ticks == MORT_AUTO)					// (test : mort au tick MORT_AUTO depuis l'entree)
+		energie = ENERGIE_MORT - 1;
+#endif
 	if (energie < ENERGIE_MORT)					// mort ($31a9c) : plus de commandes
 	{
 		mourir();

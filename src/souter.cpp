@@ -499,7 +499,7 @@ static bool paquet_charger(s16 k)
 {
 	char *nom = paquet_nom;
 	nom[5] = (char)('0' + k);
-	long f = Fopen(nom, 0);
+	long f = ouvrir(nom);
 	if (f < 0)
 		return false;
 	u32 t[4];									// region, "LZM1", taille, ecart

@@ -625,9 +625,9 @@ static bool charger_objets()
 	if (!finale)								//  fin des donnees
 	{
 #ifdef QUATRE_VARIANTES
-		long f = Fopen("OBJW0.BIN", 0);
+		long f = ouvrir("OBJW0.BIN");
 #else
-		long f = Fopen("OBJZ0.BIN", 0);
+		long f = ouvrir("OBJZ0.BIN");
 #endif
 		u32 r;
 		if (f >= 0)
@@ -2110,7 +2110,7 @@ static void objets_zone_suivre()
 	char nom[] = "OBJZ0.BIN";
 #endif
 	nom[4] = (char)('0' + zone);
-	long f = Fopen(nom, 0);						// (decalage de la region, puis un flux lzm : decompresse sur place, le flux
+	long f = ouvrir(nom);						// (decalage de la region, puis un flux lzm : decompresse sur place, le flux
 	if (f >= 0)									//  lu a + ecart ; la region en tient compte, compacte.py)
 	{
 		u32 tete[4];							// region, "LZM1", taille, ecart
@@ -2533,7 +2533,8 @@ static void composer(s16 b, s32 camera_jeu)
 		// avec le premier plan, a leur position par rapport a lui a la camera de reference r (a ou b) : une seule version
 		// decalee par bande. Pas de saut a r ; a l'autre bout, la parallaxe reprend avec un ecart (delta) garde ensuite
 		// (le fond n'est plus a la position de l'original apres un intervalle de reference a : invisible)
-		if (y0 < AP_H)							// (zone 10 aussi : 1 Mo, le premier plan lit le fond ancre)
+		if (y0 < AP_H && !en_titre)				// (zone 10 aussi : 1 Mo, le premier plan lit le fond ancre ; ecran de
+												//  titre : pas de premier plan, la parallaxe partout)
 		{
 			s16 (*anc_u)[16] = anc_ut[tf], (*anc_d)[16] = anc_dt[tf];
 			bool &anc_fait = anc_faits[tf];
@@ -2995,6 +2996,7 @@ static int echec(const char *m, const char *nom = "")
 // par charg_fin), 0 : ecran noir.
 static const char *plaine_charger(const char *ecran = 0)
 {
+	DISQUE_VOULU(finale ? 3 : 1);				// (version disquettes : la plaine sur la 1, la zone 10 sur la 3)
 #ifdef MEM_TAS
 	mem_partie = finale ? 5 : 0;
 #endif
@@ -3247,7 +3249,7 @@ static void mem_rendre(void *p)					// (module : la fin de sa derniere allocatio
 }
 static ovl_t ovl_table = { mem_alloc, mem_rendre, son_init, son_vbl, son_musique, son_bruitage, son_fin, son_fondu, liste_vbl,
 	liste_arret, liste_rien, liste_mste, boucle_etalon, prof_temps, prof_demarrer, &liste_active, &liste_attente,
-	&liste_rythme, &liste_pal0, &liste_armee, liste_hist, &vbl_suite, &g_vbl, &joy1, key_states, &liste_delai, 0, &vbl_cmd };
+	&liste_rythme, &liste_pal0, &liste_armee, liste_hist, &vbl_suite, &g_vbl, &joy1, key_states, &liste_delai, 0, &vbl_cmd, disque_attendre };
 static u8 *ovl_etat, *ovl_base;					// etat garde, et adresse du module quand il a ete pris
 static u32 ovl_etat_n;
 static bool ovl_etat_ok, ovl_nouvelle = true, ovl_cle2;
@@ -3267,24 +3269,17 @@ static u32 ovl_tete(u8 *h, long f)				// en-tete du format PRG : texte, donnees,
 	return Fread((short)f, 28, h) == 28 && *(u16 *)h == 0x601a ? 1 : 0;
 }
 
-static bool ovl_etat_prendre()					// (au lancement, sous la marque du tas)
-{
-	long f = Fopen(OVL_FICHIER, 0);
-	if (f < 0)
-		return false;
-	u8 h[28];
-	bool ok = ovl_tete(h, f);
-	Fclose((short)f);
-	if (!ok)
-		return false;
-	ovl_etat_n = *(u32 *)(h + 6) + *(u32 *)(h + 10);
-	ovl_etat = (u8 *)alloc((s32)ovl_etat_n);
+#include "ovl_etat.h"
+static bool ovl_etat_prendre()					// (au lancement, sous la marque du tas : la taille de l'etat de SOUTER.OVL,
+{												//  build/data/ovl_etat.h, sans lire le module : il n'est pas sur la
+	ovl_etat_n = OVL_ETAT_N;					//  disquette du lancement ; un module de test d'une autre taille ne garde
+	ovl_etat = (u8 *)alloc((s32)ovl_etat_n);	//  pas d'etat d'une visite a l'autre)
 	return ovl_etat != 0;
 }
 
 bool souterrain(souter_param_t &p)
 {
-	long f = Fopen(OVL_FICHIER, 0);
+	long f = ouvrir(OVL_FICHIER);
 	if (f < 0)
 		return false;
 	u8 h[28];
@@ -3363,6 +3358,8 @@ static bool niveau_souterrain(s16 niveau)
 	son_fin();
 	tas_pos = tas_marque;
 	tas_limite = (tas_taille - CHARG_ZONE) & ~3;	// l'ecran de l'entree en haut du tas, la plaine liberee : le souterrain
+	DISQUE_VOULU(niveau == NIVEAU_CHATEAU ? 3 : 2);	// (version disquettes : l'arbre et le puits sur la 2, le chateau sur la 3 ;
+												//  l'ecran de l'entree aussi)
 	charg_debut(niveau == NIVEAU_PUITS ? "CHPUITE.BIN" : niveau == NIVEAU_CHATEAU ? "CHCHATE.BIN" : "CHARBRE.BIN",
 		tas + tas_limite);						//  est lu pendant l'ecran (souter_attente)
 	souter_param_t p;
@@ -3390,6 +3387,7 @@ static bool niveau_souterrain(s16 niveau)
 			break;
 		tas_pos = tas_marque;					// le jetpack touche (fondu au noir fait) : JETPACK.BIN a la place de
 		p.entree = SO_ENTREE_JETPACK;			//  CHATEAU.BIN, sans ecran de chargement (comme l'original)
+		DISQUE_VOULU(2);						// (version disquettes : le jetpack sur la 2)
 		p.attente = 0;
 	}
 #ifdef MEM_TAS
