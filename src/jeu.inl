@@ -141,9 +141,7 @@ static inline const u8 *enb_entete(s16 img) { return ob_enb + ll(ob_enb + 16) + 
 static inline s16 enb_gobelin() { return sw(ob_enb + 32); }
 static inline s16 enb_expl() { return sw(ob_enb + 30); }
 
-#ifdef PLAINE_1M
 static s16 enb_zone;							// (1 Mo) zone ou le groupe en cours est apparu
-#endif
 static void ennemis_logique()
 {
 	s16 base = base_monde();
@@ -166,9 +164,7 @@ static void ennemis_logique()
 			if (b == (u16)base)
 			{
 				s16 camera = 2 * base;
-#ifdef PLAINE_1M
 				enb_zone = zone;				// (1 Mo : zone des images du groupe, objets_zone_suivre)
-#endif
 				for (s16 k = 0; k < nb; k++, g += EB_OBJ)
 				{
 					eb_t &e = enb[k];

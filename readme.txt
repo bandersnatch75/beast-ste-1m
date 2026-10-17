@@ -1,14 +1,15 @@
 ==============================================================================
-                  SHADOW OF THE BEAST - Atari STE port
-                              version 0.4
+          SHADOW OF THE BEAST - Atari STE port, 1 MB floppy version
+                              version 0.5
 ==============================================================================
 
 A personal, non-distributed port of Shadow of the Beast (Amiga, Psygnosis /
-Reflections, 1989) to the Atari STE with 4 MB of memory. The port follows
-the original as closely as possible: same levels, same enemies, same speeds
-and animations, original music and sound effects. Built with AGT (Atari
-Game Tools, by Douglas Little), developed and tested under the Hatari
-emulator. A sibling of the Atari Falcon030 port (same version number).
+Reflections, 1989) to the Atari STE with 1 MB of memory, on three floppy
+disks. The port follows the original as closely as possible: same levels,
+same enemies, same speeds and animations, original music and sound effects.
+Built with AGT (Atari Game Tools, by Douglas Little), developed and tested
+under the Hatari emulator. A sibling of the 4 MB STE version (hard disk) and
+of the Atari Falcon030 port.
 
 
 ------------------------------------------------------------------------------
@@ -37,31 +38,43 @@ Between levels: loading screens with the original scrolling texts.
 
   - Atari STE (8 MHz) or Mega STE (switched to 16 MHz with its cache by
     the game: smoother), with its Blitter;
-  - 4 MB of memory;
+  - 1 MB of memory (TOS 1.62, 2.06 or EmuTOS; no hard disk driver needed);
   - colour monitor or TV (RGB, PAL 50 Hz);
-  - hard disk or memory card (about 3.5 MB of data).
+  - a double-sided disk drive (three 800 KB disks: 80 tracks, 10 sectors).
 
-Installation: copy BEASTSTE.PRG and the data files (.BIN, .COR, .PCS) into
-the same folder (any folder), then run BEASTSTE.PRG from the desktop.
+Installation: write the three disk images BEAST1M1.ST, BEAST1M2.ST and
+BEAST1M3.ST to three double-sided disks (or use them in a floppy emulator).
+Insert disk 1 and run BEAST.PRG from the desktop. When the game needs
+another disk, a loading screen (or a black screen) says "Please insert disk
+one / two / three": swap the disk, the game sees it by itself, no key to
+press. The game also runs from a hard disk or memory card: copy the files of
+the three disks into one folder (no disk change is then asked).
 
 At startup, a text screen shows the machine found (computer, processor and
 its frequency, TOS, monitor, memory, Blitter). If the machine is not
-suitable (not an STE or Mega STE, monochrome monitor, less than 4 MB, no
+suitable (not an STE or Mega STE, monochrome monitor, less than 1 MB, no
 Blitter), it says what is missing and returns to the desktop after a key
 press.
 
-  BEASTSTE.PRG             the program
-  PSY, REFL, TITRE,
-  TABLEAU .PCS             introduction screens (PhotoChrome images)
-  TITREL.BIN               title screen logo
-  PLAINM8.BIN              the plains (scenery)
-  OBJETS.BIN, OBJFIN.BIN   hero, enemies and objects (plains, final plains)
-  SOUTERR6.BIN             the tree, the well and the caverns
-  CHATEAU.BIN              the castle
-  JETPACK.BIN              the jetpack flight
+  Disk 1   BEAST.PRG (the program, compressed), the introduction, the
+           title screen, the plains, the loading screens of the level
+           entrances, the game over screen
+  Disk 2   the tree, the well and their caverns, the jetpack flight, and
+           the loading screens of their exits
+  Disk 3   the castle, the final plains, the end screen and its music
+
+  SOUTER.OVL               the cavern / castle / jetpack engine (loaded on
+                           entering a level, disks 2 and 3)
+  PSY, REFL, TITRE .PCS    introduction screens (PhotoChrome images)
+  TABL16.BIN               the introduction painting (16 colours)
+  PLAIN1M.BIN, OBJ1M.BIN   the plains and their objects (OBJZ*: per zone)
+  SOUTR1M, CHAT1M, JET1M   the caverns, the castle, the jetpack (with their
+  .BIN                     zone files SOUTZ*, CHATZ*)
+  PLFIN1M, OBJF1M .BIN     the final plains
   CH*.BIN                  loading screens
   CRANE.BIN, FELIC.BIN     game over and congratulations screens
   SON*.BIN, SON*.COR       music and sound banks (one per level)
+  DISQUE.BIN, BEAST1M.Dn   disk change message, disk markers
 
 
 ------------------------------------------------------------------------------
@@ -106,8 +119,11 @@ Below the BEAST logo, the DIFFICULTY selector:
     written for the port, in C++ and 68000 assembly.
   - Plains: hardware fine scrolling of the STE and a display list
     (Timer B) that changes the 16 colours from line to line, for the
-    parallax background bands, the foreground and the fence; hero,
-    enemies and objects drawn by the Blitter.
+    parallax background bands and the fence; hero, enemies and objects
+    drawn by the Blitter. To fit in 1 MB, the foreground trees are kept
+    only in the left forest and at the castle (the background follows
+    them there), the well is an object, and the hero's left-facing images
+    are mirrored when drawn.
   - Caverns, castle and jetpack: tile engine that only redraws what
     changed (a still camera costs almost nothing); the well scrolls
     vertically.
@@ -116,12 +132,16 @@ Below the BEAST logo, the DIFFICULTY selector:
     frames/s, as on the Amiga.
   - Original music and sound effects: David Whittaker's player runs on the
     68000; the 4 Paula voices are mixed by the 68000 into the STE DMA sound
-    (6258 Hz stereo).
+    (6258 Hz stereo); in 1 MB, the samples are stored at half rate.
   - Introduction in PhotoChrome images (many colours per line), with the
-    original fades.
-  - Data loaded per level, like the original, to fit in 4 MB; compressed
-    files (3.4 MB instead of 11.8), read while the loading screen text
-    scrolls.
+    original fades in 8 steps; the painting in 16 colours, kept on screen
+    while the plains load.
+  - Data loaded per level, like the original; the cavern engine itself is
+    a module loaded with its level; compressed files, read while the
+    loading screen text scrolls.
+  - Floppy version: the files are spread over three disks; the program
+    detects the disk in the drive by its boot sector and makes the TOS
+    read the new directory (no key to press).
   - Mega STE: run at 16 MHz with its cache (25 frames/s almost
     everywhere); the PhotoChrome introduction has its own Mega STE
     timing.

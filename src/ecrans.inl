@@ -28,7 +28,7 @@ extern "C"
 	extern volatile u16 son_fini;
 }
 
-static const char VERSION_STE[] = "V0.4";	// (meme numero que beast-falcon depuis la 0.3.2)
+static const char VERSION_STE[] = "V0.5";	// (0.3.2-0.4 : meme numero que beast-falcon ; 0.5 : le STE seul)
 
 // XBIOS 5 (Setscreen du ST ; le 4e mot ne sert qu'au Falcon avec rez = 3)
 static inline void Setscreen(void *log, void *phys, s16 rez) { VsetScreen(log, phys, rez, 0); }
@@ -188,14 +188,9 @@ static u16 fondu_ste(u16 c, s16 k)
 
 // tables des 14 paliers intermediaires (4096 mots chacune), puis les palettes de chaque palier (src/pcs.s : ~30 cycles
 // par couleur)
-#ifdef PLAINE_1M
-#define INTRO_1M								// (1 Mo, docs/version-1mo.md : fondus en 8 paliers, les paliers pairs ; images
-#endif											//  chargees par deux ; musique a mi-frequence, SONIN1M.BIN)
-#ifdef INTRO_1M
+// (1 Mo, docs/version-1mo.md : fondus en 8 paliers, les paliers pairs ; images chargees par deux ; musique a
+// mi-frequence, SONIN1M.BIN)
 static const s16 PAS_PALIER = 2;				// (palier impair k : celui de k + 1, un cran plus sombre)
-#else
-static const s16 PAS_PALIER = 1;
-#endif
 static const s16 NB_TABLES = 14 / PAS_PALIER;
 
 static bool pcs_paliers(image_pcs_t &p, u16 *tables)
@@ -207,10 +202,8 @@ static bool pcs_paliers(image_pcs_t &p, u16 *tables)
 			return false;
 		pcs_fondu(p.pal[0], p.pal[k], p.mots, tables + 4096L * (k / PAS_PALIER - 1));
 	}
-#ifdef INTRO_1M
 	for (s16 k = 1; k < 15; k += 2)
 		p.pal[k] = p.pal[k + 1];
-#endif
 	return true;
 }
 
@@ -253,14 +246,9 @@ static void *tos_log, *tos_phys;
 static s16 tos_rez;
 static u16 tos_pal[16];
 
-#ifdef INTRO_1M									// (1 Mo : le tableau en 16 couleurs, TABL16.BIN : intro_tableau16)
 static const int INTRO_NB = 3;
 static const char *const intro_noms[INTRO_NB] = { "PSY.PCS", "REFL.PCS", "TITRE.PCS" };
 static u8 *tabl16;								// palette et image (lu avec TITRE ; libere une fois a l'ecran)
-#else
-static const int INTRO_NB = 4;
-static const char *const intro_noms[INTRO_NB] = { "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABLEAU.PCS" };
-#endif
 static image_pcs_t intro_img[INTRO_NB];
 static u8 *intro_son, *intro_corr;
 static long intro_t_corr;
@@ -307,15 +295,9 @@ static bool charger_images(s16 i0, s16 i1)
 static bool charger_intro()
 {
 	DISQUE_VOULU(1);
-#ifdef INTRO_1M									// (1 Mo : la musique, puis PSY et REFL ; TITRE et le tableau pendant le noir
 	intro_son = lire_fichier("SONIN1M.BIN", &intro_t_corr);	//  qui suit REFL : intro_paire2)
 	intro_corr = lire_fichier("SONINTRO.COR", &intro_t_corr);
 	return intro_son && intro_corr && charger_images(0, 2);
-#else
-	intro_son = lire_fichier("SONINTRO.BIN", &intro_t_corr);
-	intro_corr = lire_fichier("SONINTRO.COR", &intro_t_corr);
-	return intro_son && intro_corr && charger_images(0, INTRO_NB);
-#endif
 }
 
 static void liberer_intro()
@@ -325,11 +307,9 @@ static void liberer_intro()
 	if (intro_son)
 		Mfree(intro_son);
 	intro_son = intro_corr = 0;
-#ifdef INTRO_1M
 	if (tabl16)									// (Echap : le tableau n'a pas ete montre)
 		Mfree(tabl16);
 	tabl16 = 0;
-#endif
 	for (s16 i = INTRO_NB - 1; i >= 0; i--)
 		pcs_liberer(intro_img[i]);
 }
@@ -453,13 +433,8 @@ static bool ecran_materiel()
 	y += 2;
 
 	bool ste = m.machine == M_STE || m.machine == M_MEGASTE;
-#ifdef PLAINE_1M								// (version 1 Mo : docs/version-1mo.md)
 	static const u32 MEM_MIN = 0x100000;
 	static const char *const MEM_TXT = "1 MB OF ST-RAM";
-#else
-	static const u32 MEM_MIN = 0x400000;
-	static const char *const MEM_TXT = "4 MB OF ST-RAM";
-#endif
 	bool ok = ste && !m.mono && m.memoire >= MEM_MIN && m.blitter && bSTE;
 	if (!ok)
 	{
@@ -550,32 +525,6 @@ static bool intro_image(const image_pcs_t &p, u32 fin)
 	return false;
 }
 
-#ifndef INTRO_1M
-static void intro_tableau(const image_pcs_t &p)
-{
-	for (s16 k = 15; k >= 0; k--)
-	{
-		pcs_palier(p, k);
-		for (s16 v = 0; v < INTRO_PALIER; v++)
-			intro_vbl();
-	}
-	pcs_entree();								// (un appui pendant le fondu ne compte pas)
-	for (s16 v = 0; v < INTRO_AUTO && !intro_echap; v++)
-		if (intro_vbl())
-			break;
-	son_fondu();								// fondu de la musique ($554), jusqu'a sa fin
-	for (s16 v = 0; v < INTRO_FONDU_MAXI && !son_fini; v++)
-		intro_vbl();
-	for (s16 k = 0; k <= 15; k++)
-	{
-		pcs_palier(p, k);
-		for (s16 v = 0; v < INTRO_PALIER; v++)
-			intro_vbl();
-	}
-	son_arret();
-	intro_vbl();
-}
-#endif
 
 #ifndef INTRO
 #define INTRO 1									// 0 : pas d'intro (variantes de test)
@@ -601,7 +550,6 @@ static bool etape_son(const char *t)			// (mesure, MEM_ATTENTE : trames ou le so
 	return false;
 }
 
-#ifdef INTRO_1M
 // (1 Mo) pendant le noir apres REFL : PSY et REFL liberees, TITRE et le tableau lus. L'affichage PhotoChrome est
 // referme (il coupe les interruptions du MFP, horloge du TOS comprise : pas de lecture du disque sous lui) ; la
 // musique continue depuis la file VBL du TOS ; le temps passe est ajoute au compteur de l'intro (pcs_vbls)
@@ -726,12 +674,10 @@ static void intro_tableau16()
 		tabl16_vbl();
 	file_vbl_retirer(f);
 }
-#endif
 
 // apres la lecture de la plaine : fondu de sortie du tableau (1 Mo), le clavier rendu au TOS ; true : il etait montre
 static bool tableau16_fin()
 {
-#ifdef INTRO_1M
 	if (!tabl16_montre)
 		return false;
 	for (s16 k = 0; k <= 15; k++)
@@ -745,9 +691,6 @@ static bool tableau16_fin()
 	*(volatile u8 *)0xfffffa09 = tabl16_ierb;
 	tabl16_montre = false;
 	return true;
-#else
-	return false;
-#endif
 }
 
 static void intro()
@@ -769,28 +712,19 @@ static void intro()
 #define ETAPE(t) etape_son(t)
 	bool saut = intro_image(intro_img[0], INTRO_PSY_FIN) || ETAPE("psy") || intro_image(intro_img[1], INTRO_REFL_FIN)
 		|| ETAPE("refl")
-#ifdef INTRO_1M
 		|| !intro_paire2()
-#endif
 		|| intro_attendre(INTRO_TITRE) || ETAPE("noir") || intro_image(intro_img[2], INTRO_TITRE_FIN)
 		|| ETAPE("titre");
 	(void)saut;
-#ifdef INTRO_1M
 	if (!intro_echap && !tabl16)				// (bouton avant le noir : le tableau n'est pas encore lu)
 		intro_paire2();
-#else
-	if (!intro_echap && intro_img[3].fichier)
-		intro_tableau(intro_img[3]);
-#endif
 	ETAPE("tableau");
 	pcs_montrer(0, 0, 0, 2);
 	intro_vbl();
 	pcs_fermer();
 	pcs_suite = 0;
-#ifdef INTRO_1M
 	if (!intro_echap && tabl16)
 		intro_tableau16();
-#endif
 	son_fin();
 #ifdef MEM_ATTENTE
 	printf("BENCH intro : %ld VBL, son pas fini a temps %ld fois\r\n", (long)(pcs_vbls - intro_t0), (long)pcs_sauts);
@@ -1294,13 +1228,9 @@ static bool disque_attendre()
 
 static u8 *titre_logo;							// TITREL.BIN (make_ecrans.py)
 static u8 *titre_bande;							// bandeau fixe : TITRE_BANDE lignes de 160 octets
-#ifdef PLAINE_1M
 static u8 *titre_fondh;							// (1 Mo) lignes 0 a FOND_Y0 - 1 du fond (FONDH1M.BIN)
-#endif
 static u16 *pal_origine, *pal_jeu;				// palette des lignes 0-174 : d'origine, en jeu
-#ifdef PLAINE_1M
 static u16 pal_bandeau0[16 * BANDEAU];			// (1 Mo) lignes du bandeau de la palette d'origine (le reste : celle du jeu)
-#endif
 static u8 *bandeau_jeu[NB_TAMPONS];
 #ifndef DIFFICULTE
 #define DIFFICULTE 0							// (-DDIFFICULTE=n : au lancement, 0 Normal, 1 Easy, 2 Story ; variantes sans titre)
@@ -1354,9 +1284,7 @@ static inline bool place8_libre(s16 y) { return y >= gros.y && y < gros.y + gros
 static u8 bleu[TITRE_BANDE];					// place du bleu du ciel de chaque ligne du bandeau
 static const s16 MENU_W = 20, MENU_H = 9;		// (largeur maximale en groupes)
 static u8 *menu_obj[2];
-#ifdef PLAINE_1M
 static u8 (*menu_pix)[16 * MENU_W];				// (1 Mo) brouillon du texte du menu (titre_menu)
-#endif							// masque et plans du texte du menu, de la version
 static s16 menu_y, menu_x[2];
 
 static inline u16 tl_mot(s16 k) { return *(const u16 *)(titre_logo + 2 * k); }
@@ -1377,42 +1305,29 @@ static bool charger_titre()
 {
 	long t;
 	DISQUE_VOULU(1);
-#ifdef PLAINE_1M								// (1 Mo : dans la region des images de zone ; la palette du jeu y est copiee,
 	region_pos = region_deb;					//  celle d'origine = celle du jeu sauf les lignes du bandeau)
 	zone_objets = -1;							// (images de zone a relire en sortant : titre_sortir)
-#endif
 	titre_logo = lire_fichier("TITREL.BIN", &t);
 	titre_bande = (u8 *)alloc((long)TITRE_BANDE * BANDEAU_LIGNE + 2);
-#ifdef PLAINE_1M								// (1 Mo : les lignes 0 a FOND_Y0 - 1 du fond, absentes du fichier de la plaine,
 	titre_fondh = lire_fichier("FONDH1M.BIN", &t);	//  sont sous le bandeau du jeu, mais visibles ici : titre_bandeau)
 	if (!titre_fondh)
 		titre_bande = 0;
-#endif
 	menu_obj[0] = (u8 *)alloc((long)MENU_H * (MENU_W + 2) * 10);
 	menu_obj[1] = (u8 *)alloc((long)MENU_H * (MENU_W + 2) * 10);
 	pal_origine = (u16 *)alloc(2L * 16 * AP_H);
 	pal_jeu = (u16 *)alloc(2L * 16 * AP_H);
-#ifdef PLAINE_1M
 	menu_pix = (u8 (*)[16 * MENU_W])alloc((long)MENU_H * 16 * MENU_W);
 	if (!menu_pix)
 		pal_jeu = 0;
-#endif
 	if (!titre_logo || !titre_bande || !menu_obj[0] || !menu_obj[1] || !pal_origine || !pal_jeu)
 	{
-#ifdef PLAINE_1M
 		region_pos = 0;
-#endif
 		return false;
 	}
-#ifdef PLAINE_1M
 	for (s16 k = 0; k < 16 * AP_H; k++)
 		pal_jeu[k] = pal_origine[k] = pal[k];
 	for (s16 k = 0; k < 16 * BANDEAU; k++)
 		pal_origine[k] = pal_bandeau0[k];
-#else
-	for (s16 k = 0; k < 16 * AP_H; k++)			// (avant le bandeau du jeu)
-		pal_origine[k] = pal[k];
-#endif
 	// apres le logo (en-tete, palettes, ng x h x 5 mots) : le grand arbre
 	s16 ng = (s16)tl_mot(0), h = (s16)tl_mot(1);
 	u32 o = 10 + 16L * TITRE_BANDE + 10L * ng * h;
@@ -1445,9 +1360,7 @@ static bool charger_titre()
 		co.lignes = (u16 *)alloc(10L * co.h * co.ng);
 		if (!co.lignes)
 		{
-#ifdef PLAINE_1M
 			region_pos = 0;
-#endif
 			return false;
 		}
 		u16 *d = co.lignes;
@@ -1495,9 +1408,7 @@ static bool charger_titre()
 			c += co.w;
 		}
 	}
-#ifdef PLAINE_1M
 	region_pos = 0;
-#endif
 	return true;
 }
 
@@ -1545,11 +1456,7 @@ static void titre_menu()
 	const u8 coul[2] = { MENU_PLACE, MENU_PLACE };
 	for (s16 i = 0; i < 2; i++)
 	{
-#ifdef PLAINE_1M
 		u8 (*pix)[16 * MENU_W] = menu_pix;		// (1 Mo : dans la region des images de zone, charger_titre)
-#else
-		static u8 pix[MENU_H][16 * MENU_W];
-#endif
 		s16 lpx = (s16)(6 * ec_longueur(textes[i]) + 1), w = (s16)((lpx + 15) / 16);
 		for (s16 y = 0; y < MENU_H; y++)
 			for (s16 x = 0; x < 16 * w; x++)
@@ -1610,10 +1517,8 @@ static void titre_bandeau()
 	for (s16 y = 0; y < TITRE_BANDE; y++)
 	{
 		const u32 *s = (const u32 *)(fond0 + (long)FOND0_LIGNE * y);
-#ifdef PLAINE_1M
 		if (y < FOND_Y0)
 			s = (const u32 *)(titre_fondh + (long)FOND0_LIGNE * y);
-#endif
 		u32 *d = (u32 *)(titre_bande + (long)BANDEAU_LIGNE * y);
 		for (s16 k = 0; k < BANDEAU_LIGNE / 4; k++)
 			d[k] = s[k];
@@ -1727,14 +1632,12 @@ static void mur_toujours(bool v)				// mur visible meme en foret (ecran de titre
 static void titre_entrer()
 {
 	finale_quitter();							// (zone 10 : la plaine de la zone 0 relue)
-#ifdef PLAINE_1M
 	if (!titre_pret)
 		charger_titre();						// (1 Mo : dans la region des images de zone)
 	else										// (lu au lancement, avant plaine_activer, qui ecrit la palette du bandeau
 		for (s16 k = 0; k < 16 * AP_H; k++)		//  du jeu dans pal : pal_jeu comme charger_titre l'aurait copiee ici)
 			pal_jeu[k] = pal[k];
 	titre_pret = false;
-#endif
 	ticks_jeu = 0;
 	en_titre = true;
 	bandeau_h = TITRE_BANDE;
@@ -1763,7 +1666,6 @@ static void titre_entrer()
 static bool partie_ecran()
 {
 	charg_debut("CHMARAIS.BIN", fond0b_bloc);
-#ifdef PLAINE_1M
 	for (s16 k = 0; k < 16 * AP_H; k++)			// (pal_jeu est dans la region, que les images vont recouvrir :
 		((u16 *)pal)[k] = pal_jeu[k];			//  copiee d'abord ; titre_sortir : preparer_palette)
 	pal_jeu = 0;
@@ -1773,7 +1675,6 @@ static bool partie_ecran()
 	objets_zone_suivre();
 	zone = z;
 	en_titre = true;
-#endif
 	return charg_fin();
 }
 
@@ -1795,9 +1696,7 @@ static void titre_sortir()
 	souterrain_nouvelle_partie(energie_bonus);	// (etat des souterrains : objets pris, levier... de zero)
 	depart_plaine(CAMERA, CAMERA == 2 * PL_BASE_DEPART);
 	ticks_jeu = 0;
-#ifdef PLAINE_1M
 	objets_zone_suivre();						// (1 Mo : les images de la zone 0 relues dans la region, a la place du titre)
-#endif
 }
 
 // un tick de l'ecran de titre : 0 rien, 1 la partie commence, 2 retour au bureau

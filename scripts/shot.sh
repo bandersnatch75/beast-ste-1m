@@ -2,7 +2,7 @@
 # Lance un programme sans fenetre ni son, capture l'ecran apres N VBL, puis quitte.
 # Usage : scripts/shot.sh [PROG.PRG] [VBL] [sortie.png]
 source "$(dirname "$0")/hatari-common.sh"
-PRG="${1:-BEASTSTE.PRG}"; VBL="${2:-400}"; OUT="${3:-$ROOT/shots/${PRG%.*}.png}"
+PRG="${1:-BEAST1M.PRG}"; VBL="${2:-400}"; OUT="${3:-$ROOT/shots/${PRG%.*}.png}"
 [ -n "$NOMAKE" ] || make -C "$ROOT" -s || exit 1
 mkdir -p "$(dirname "$OUT")"
 OUT="$(cd "$(dirname "$OUT")" && pwd)/$(basename "$OUT")"  # absolu : Hatari change de dossier

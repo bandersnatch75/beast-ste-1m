@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Programme compresse (version disquettes : BEAST1M.PRG sur la disquette 1, docs/disquettes.md) : un PRG qui se
+"""Programme compresse (version disquettes : BEAST1M.PRG -> BEAST.PRG sur la disquette 1, docs/disquettes.md) : un PRG qui se
 decompacte au lancement.
 
 Le PRG produit : en-tete GEMDOS (TEXTE = decompacteur + parametres + flux lzm, pas de DONNEES, BSS de quoi tenir le

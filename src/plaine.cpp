@@ -58,16 +58,11 @@ AGT_MAIN;
 #ifndef FIGE
 #define FIGE 0
 #endif
-#if !defined(PLAINE_1M) && !defined(FICHIER)
-#define FICHIER "PLAINM8.BIN"		// choix du proprietaire (docs/plaine-ste.md) ; PLAINE.BIN : rendu exact
-#endif
 #ifndef MODE_B
 #define MODE_B 1
 #endif
-#ifdef PLAINE_1M								// version 1 Mo (essai, docs/version-1mo.md) : reglages de la memoire sans
 #define MUR_FENETRE								//  changement d'image (rendu compare a PLAINER*)
 #define DOUBLE_TAMPON
-#endif
 #ifdef DOUBLE_TAMPON							// (1 Mo) double tampon : affiche, puis en attente ou en cours de dessin
 #define NB_TAMPONS_N 2
 #define PAR_TAMPON(x) { x, x }
@@ -169,7 +164,7 @@ static const s16 NA_MAX = NA_P > NA_F ? NA_P : NA_F;
 #endif
 #ifndef BANDEAU								// lignes 0 a BANDEAU - 1 : bandeau noir fixe avec le compteur d'energie (comme le
 #define BANDEAU (ENNEMIS ? 22 : 0)
-#if defined(PLAINE_1M) && !defined(FICHIER)		// (1 Mo : fond en une version, herbe en 16, sans code compile : compacte.py ;
+#if !defined(FICHIER)		// (1 Mo : fond en une version, herbe en 16, sans code compile : compacte.py ;
 #if ENNEMIS										//  sans les lignes 0-21 du fond, sous le bandeau ; sans bandeau, variantes de
 #define FICHIER "PLAIN1M.BIN"					//  mesure : PLAIN1MB.BIN, avec)
 #else
@@ -186,7 +181,7 @@ static const s16 NA_MAX = NA_P > NA_F ? NA_P : NA_F;
 #ifndef ECRANS
 #define ECRANS 0								// jeu complet (BEASTSTE.PRG) : ecran du materiel, intro, ecran de titre, fin de
 #endif											//  partie (src/ecrans.inl)
-#if ECRANS && defined(PLAINE_1M)
+#if ECRANS
 #define SOUTER_OVERLAY							// (1 Mo : souterrains en module charge a la demande, SOUTER.OVL : src/souter_ovl.h)
 #ifndef OVL_FICHIER
 #define OVL_FICHIER "SOUTER.OVL"				// (variantes de test : un module a joystick scripte, src/var/SOUTOVL*.cpp)
@@ -202,16 +197,12 @@ static const int NG = 21;						// groupes par ligne du ruban (320 px + 1 pour le
 static const int RUBAN_LIGNE = NG * 8;			// 168 octets
 static const int NG_SRC = 40;					// groupes par ligne de fond (2 motifs de 320 px)
 static const int FOND0_LIGNE = NG_SRC * 8;
-#ifdef PLAINE_1M
 static const int FOND_Y0 = BANDEAU;				// (1 Mo) premiere ligne du fond dans le fichier (compacte.py plaine1m)
-#endif
 static const s32 FOND_PAS = (s32)FOND_V * NG_SRC * 8;	// entre deux lignes du fond (toutes ses versions)		// 320 octets (fond0)
 static const int RANGEES = 7;
-#ifdef PLAINE_1M
 #ifndef RUBAN_ANNEAU
 #define RUBAN_ANNEAU 224						// (1 Mo) ruban en anneau : marge de RUBAN_ANNEAU groupes (voir composer ;
 														//  la foret de gauche, groupes 0-200, y tient entiere)
-#endif
 #endif
 #ifdef RUBAN_ANNEAU
 static const int RUBAN_TAILLE = RUBAN_LIGNE * H + 8 * (RUBAN_ANNEAU + NG) + 256;
@@ -229,19 +220,15 @@ static const u32 *tdata;
 static const u16 *pal;
 static u32 *ctab;								// tuiles compilees : [variante 3][tuile][ligne 25] adresses
 static u8 *fond0;								// fond, version 0, 320 octets par ligne (mode B) : l'original
-#ifdef PLAINE_1M
 static s16 anc_calc = -1;						// (1 Mo) intervalle ancre dont anc_buf a le fond (composer)
 static s16 anc_prep_i = -1, anc_prep_y;			// (1 Mo) preparation de anc_buf en cours : intervalle, prochaine ligne
 static const u8 *fondh;							// (1 Mo) l'herbe, lignes 175-199 : version 0, 42 groupes par ligne
 static const int HERBE_PAS = 42 * 8;
 static u8 *anc_buf;								// (1 Mo) fond ancre : lignes 0-174, chaque bande a la version de son decalage
 static const int ANC_PAS = NG_SRC * 8;			//  dans l'intervalle en cours (calcule en y entrant)
-#endif
 static u8 *fond0b[NB_TAMPONS_N];				// sa copie pour chaque tampon (le heros y est dessine, puis efface)
 static u8 *fond0b_bloc;							// les copies, d'un bloc (ECRANS : crane et musique de fin a la mort)
-#ifdef PLAINE_1M
 #define FOND0B_REDUIT							// (1 Mo) les copies n'ont que les lignes ou vont les objets : sous le
-#endif											//  bandeau, au-dessus de l'herbe ; les lignes 175-199 lues dans fond0
 #ifdef FOND0B_REDUIT
 static const int FB_Y0 = BANDEAU, FB_Y1 = AP_H;	// (fond0b[b] : comme si la copie commencait a la ligne 0)
 #else
@@ -332,7 +319,6 @@ extern "C"
 static const int REC = 28;						// enregistrement d'une ligne de tuile (composer_bord)
 static u8 *recs;								// [tuile][ligne 25] enregistrements
 static u32 tuile_recs[PL_NTUILES];				// tuile -> ses enregistrements
-#ifdef PLAINE_1M								// (1 Mo : les tuiles du mur seules ; les autres en flux, un par groupe :
 static u32 tuile_g[PL_NTUILES][2];				//  [tuile][groupe] -> flux, compacte.py plaine1m, composer_bord1m)
 static const u8 *murrec;						// (enregistrements des 10 tuiles du mur, format fixe)
 #define COMPOSER_BORD(d, c, g, l, k, r, r0, t) composer_bord1m(d, c, &tuile_g[0][0], g, l, k, r, r0, t)
@@ -344,9 +330,6 @@ static const u8 *flux_entree(u16 t, s16 g, s16 ly)
 		e += e[1];
 	return e;
 }
-#else
-#define COMPOSER_BORD(d, c, g, l, k, r, r0, t) composer_bord(d, c, tuile_recs, g, l, k, r, r0, t)
-#endif
 static const u16 *carte_r;						// carte de rendu (PLAINE.BIN) : tuile de rendu (tuile, rangee), 0 = vide
 static u32 lignes_arbre[PL_NTUILES][2];			// [tuile][groupe] : bit ly = cette ligne a un pixel d'arbre
 static u8 arbre_groupe[2 * PL_CARTE_COLS + NG];	// groupe du monde -> lignes avec un pixel d'arbre (sous le bandeau)
@@ -415,7 +398,6 @@ void *mem_alloc(long n)							// (aussi pour le moteur des souterrains : src/sou
 	return p;
 }
 
-#ifdef PLAINE_1M
 // (1 Mo) region des images de zone (objets_zone_suivre) : l'ecran de titre y met ses donnees (charger_titre, a chaque
 // entree : pas d'ennemis ni de creatures sur l'ecran de titre) ; region_pos != 0 : alloc y prend (pas de memoire en plus)
 static u8 *region_deb, *region_fin, *region_pos;
@@ -432,9 +414,6 @@ static void *alloc(long n)
 	}
 	return tas ? mem_alloc(n) : (void *)Malloc(n);
 }
-#else
-static void *alloc(long n) { return tas ? mem_alloc(n) : (void *)Malloc(n); }
-#endif
 static const long TAS_RESERVE = 4096;
 
 #include "fichier.h"
@@ -445,18 +424,14 @@ static long son_t_corr;
 
 static u8 *son_tampons_allouer()
 {
-#ifdef PLAINE_1M
 	u8 *t = (u8 *)alloc(2 * 2048 + 33 * 256 + 16);	// (src/son.s : anneau DMA de 2048 trames de 2 octets, 33 tables de volume :
-#else													//  VOL_DEMI, son1m.o)
-	u8 *t = (u8 *)alloc(2 * 2048 + 65 * 256 + 16);	// (src/son.s : anneau DMA de 2048 trames de 2 octets, 65 tables de volume)
-#endif
 	return t ? (u8 *)(((u32)t + 1) & ~1) : 0;
 }
 
 static bool __attribute__((unused)) charger_son()
 {
 	long t;
-#if defined(PLAINE_1M) && !defined(SON_COMPLET)	// (1 Mo : echantillons a mi-frequence, tools-py/son_demi.py ; memes corrections)
+#if !defined(SON_COMPLET)	// (1 Mo : echantillons a mi-frequence, tools-py/son_demi.py ; memes corrections)
 	son_image = lire_fichier("SONPL1M.BIN", &t);
 #else
 	son_image = lire_fichier("SONPLAIN.BIN", &t);
@@ -500,7 +475,6 @@ static void puits_construire()
 			if (!t)
 				continue;
 			u32 *pl = (u32 *)(puits_e + o_plans + 8L * (PUITS_W * y + i));
-#ifdef PLAINE_1M								// (1 Mo : TDATA n'est plus dans le fichier : les flux, voir preparer)
 			const u8 *fe = flux_entree(t, g & 1, ly);
 			u32 m = 0xffffffff;					// (vide : le fond garde, plans a zero ; plein : masque 0)
 			pl[0] = pl[1] = 0;
@@ -518,12 +492,6 @@ static void puits_construire()
 				pl[1] = td[1];
 			}
 			((u16 *)(puits_e + o_masque))[w2 * y + i + 1] = (u16)~(u16)m;
-#else
-			const u32 *td = tdata + ((s32)(t * 25 + ly) * 2 + (g & 1)) * 3;
-			pl[0] = td[1];
-			pl[1] = td[2];
-			((u16 *)(puits_e + o_masque))[w2 * y + i + 1] = (u16)~(u16)td[0];
-#endif
 		}
 	}
 }
@@ -537,31 +505,16 @@ static bool charger(const char *nom)
 		return false;
 	const u32 *offs = (const u32 *)dat;
 	fond = dat + offs[PL_FOND];
-#ifdef PLAINE_1M								// (1 Mo : le fichier n'a pas les lignes 0-21 du fond, sous le bandeau, jamais
 	fond -= (s32)FOND_Y0 * FOND0_LIGNE;			//  lues : fond virtuel ; compacte.py plaine1m)
-#endif
 	phases = (const u16 *)(dat + offs[PL_PHASES]);
 	carte = dat + offs[PL_CARTE];
 	ttypes = dat + offs[PL_TTYPES];
 	tdata = (const u32 *)(dat + offs[PL_TDATA]);
-#ifdef PLAINE_1M
 	fondh = dat + offs[PL_NBLOCS];
 	murrec = dat + offs[PL_NBLOCS + 1];				// (FOND : la version 0 seule ; l'herbe, lignes 175-199 : la version 0 en 42
 												//  groupes par ligne, decalee par le Blitter : herbe_blit)
-#elif FOND_V == 16
-	fond_regenerer((u8 *)fond, H, 16 * NG_SRC * 8, NG_SRC * 8);	// (versions 1-15 : du fichier, ou a zero)
-#else
-	fond_versions_pas((u8 *)fond, H, FOND_PAS, NG_SRC * 8, 16 / FOND_V);	// (versions 16 / FOND_V, 2 x 16 / FOND_V...)
-	extern u16 fond_pas_code[], fond_pas_lignes[];
-	fond_pas_code[1] = (u16)FOND_PAS;			// src/compo.s : lea FOND_LIGNE(a4),a4 (deplacement)
-	fond_pas_lignes[1] = (u16)FOND_PAS;
-#endif
 	CHRONO_ECRIRE(nom);
-#ifdef PLAINE_1M								// (1 Mo, zone 10 : PLFIN1M.BIN, sa palette a la place de PAL : compacte.py)
 	pal = (const u16 *)(dat + offs[PL_PAL]);
-#else
-	pal = (const u16 *)(dat + offs[finale ? PL_PALPF : PL_PAL]);	// (zone 10 : sa palette)
-#endif
 	carte_r = (const u16 *)(dat + offs[PL_CARTER]);
 #ifdef SANS_ARBRES
 #if SANS_ARBRES == 2							// essai : plus de premier plan, sauf le chateau (colonnes 436-473 de la
@@ -581,24 +534,16 @@ static bool charger(const char *nom)
 #endif
 #endif
 	ctab = (u32 *)(dat + offs[PL_CTAB]);
-#ifndef PLAINE_1M								// (1 Mo : pas de code compile)
-	u32 code = (u32)(dat + offs[PL_CODE]);
-	for (s32 i = 0; i < 3L * PL_NTUILES * 25; i++)
-		ctab[i] += code;						// offsets -> adresses
-#endif
 	return true;
 }
 
 // objets (make_objets.py) : images, tables des ennemis, des creatures, du heros
-#ifdef PLAINE_1M
 static s16 zone_objets;							// (1 Mo) zone des images de la region (objets_zone_suivre)
 static s16 ret_heros_img = -1, ret_ext_img = -1;
 static u8 ret_heros_z, ret_ext_z;					// (variantes de couleurs retournees de l'image faite)	// (images retournees deja faites : heros_retourne ; refaites apres
-#endif												//  la lecture des objets, ceux de la zone 10 ont leurs couleurs)
 static bool charger_objets()
 {
 	long t;
-#ifdef PLAINE_1M								// (1 Mo : sans les images retournees du heros, voir heros_retourne)
 #ifdef QUATRE_VARIANTES							// (1 Mo : une variante de couleur par image sauf le heros ; ici toutes,
 	u8 *d = lire_fichier(finale ? "OBJF1M4.BIN" : "OBJ1M4.BIN", &t);	//  comparaisons a la version 4 Mo : compacte.py objets1m4)
 #else
@@ -606,9 +551,6 @@ static bool charger_objets()
 #endif
 	zone_objets = 0;							// (OBJ1M.BIN : les images de la zone 0 dans la region)
 	ret_heros_img = ret_ext_img = -1;
-#else
-	u8 *d = lire_fichier(finale ? "OBJFIN.BIN" : "OBJETS.BIN", &t);	// (zone 10 : ses objets, src/finale.inl)
-#endif
 	if (!d)
 		return false;
 	const u32 *offs = (const u32 *)d;
@@ -621,7 +563,6 @@ static bool charger_objets()
 	ob_chute = d + offs[OB_BLOC_CHUTE];
 	ob_pals = (const u16 *)(d + offs[OB_BLOC_PALS]);
 	ob_pp = d + offs[OB_BLOC_PP];
-#ifdef PLAINE_1M
 	region_deb = region_fin = 0;				// region des images de zone : de son decalage (en tete de OBJZ0.BIN) a la
 	if (!finale)								//  fin des donnees
 	{
@@ -641,7 +582,6 @@ static bool charger_objets()
 			Fclose((short)f);
 		}
 	}
-#endif
 	return true;
 }
 
@@ -667,7 +607,6 @@ static inline s16 nb_bits(u32 m)
 // (preparations au chargement : boucles par pointeurs, sans multiplication ni indice 32 bits par element ; 68000)
 static bool preparer()
 {
-#ifdef PLAINE_1M
 	// (1 Mo : les tuiles gardees en flux, un par groupe, dans le fichier a la place de TDATA ; TTYPES : l'index, [tuile]
 	// [groupe] -> decalage du flux, $ffffffff : absente ; les 10 tuiles du mur : enregistrements de format fixe, murrec ;
 	// compacte.py plaine1m)
@@ -708,12 +647,6 @@ static bool preparer()
 		}
 	}
 	if (false)
-#else
-	recs = (u8 *)alloc((s32)PL_NTUILES * 25 * REC);
-	fond0 = (u8 *)alloc((s32)H * FOND0_LIGNE);
-	if (!recs || !fond0)
-		return false;
-#endif
 	{
 	const u8 *ty = ttypes;
 	const u32 *td = tdata;
@@ -771,20 +704,8 @@ static bool preparer()
 		bande_de[y] = nb_bandes - 1;
 	}
 	bandes_y0[nb_bandes] = H;
-#ifdef PLAINE_1M
 	for (s16 k = 0; k < nb_bandes; k++)			// (lignes 0-174 : le fond ancre, voir composer ; herbe : fondh)
 		fond_bandes[k] = fond + (s32)bandes_y0[k] * FOND0_LIGNE;
-#else
-	for (s16 k = 0; k < nb_bandes; k++)
-		fond_bandes[k] = fond + (s32)bandes_y0[k] * FOND_PAS;
-	for (s16 y = 0; y < H; y++)
-	{
-		const u32 *s = (const u32 *)(fond + (s32)y * FOND_PAS);	// version 0
-		u32 *d = (u32 *)(fond0 + (s32)y * FOND0_LIGNE);
-		for (s16 k = 0; k < FOND0_LIGNE / 4; k++)
-			*d++ = *s++;
-	}
-#endif
 	return true;
 }
 
@@ -1316,11 +1237,7 @@ static void preparer_plan_mur(s16 w0)
 //	Liste d'affichage d'un tampon (src/liste.s) : une entree = un morceau de code genere (ecritures immediates), declenche
 //	par le Timer B a la fin de la ligne qui precede l'entree
 
-#ifdef PLAINE_1M
 static const int LISTE_MOTS = 1280;				// (1 Mo : 848 mots au plus mesures, -DSAUVE_MESURE : m $244 ; docs/version-1mo.md)
-#else
-static const int LISTE_MOTS = 4096;
-#endif
 static const int LISTE_ENTETE = 10;				// mots avant le code (src/liste.s)
 static u16 listes[NB_TAMPONS][LISTE_MOTS];
 
@@ -1724,10 +1641,6 @@ static void prof_init()
 	for (s16 y = 0; y < AP_H; y++)
 		mode_l[y] = LIGNE_A;
 	u32 t0 = prof_temps();
-#ifndef PLAINE_1M								// (1 Mo : pas de plans par ligne)
-	for (s16 i = 0; i < 10; i++)
-		retoucher_lignes(40 + i, modes_a, lg, plans_essai, &suites[0][0], plan_vide2, AP_H);
-#endif
 	prof_essai = prof_temps() - t0;
 	t0 = prof_temps();
 	for (s16 i = 0; i < 10; i++)
@@ -1776,22 +1689,14 @@ static u32 essai_n[2];
 #endif
 
 struct trace_t { u8 *dst; s16 pas, nlongs, n; u8 *sauve; };	// sauve = 0 : ligne B (remise depuis fond0)
-#ifdef PLAINE_1M								// (1 Mo, mesures : 27 traces ; sauvegardes : 4 328 octets au plus, la porte de
 #ifndef SAUVE_1M								//  l'arbre ouverte, le heros arrive par la droite ; tour de la plaine : 3 176,
 #define SAUVE_1M 4800							//  zone 10 : 2 624 ; -DSAUVE_MESURE : m $240 ; au-dela, l'objet n'est pas
 #endif											//  dessine ; docs/version-1mo.md)
 static const int TRACES = 64, SAUVE_TAILLE = SAUVE_1M;
-#else
-static const int TRACES = 200, SAUVE_TAILLE = 16000;
-#endif
 static trace_t traces[NB_TAMPONS][TRACES];
 static s16 nb_traces[NB_TAMPONS];
 static u8 *sauve_pool[NB_TAMPONS];
-#ifdef PLAINE_1M
 static u16 masque_tampon[900];					// (1 Mo : la plus grande image, rang 257, 9 + 1 groupes x 85 lignes = 850 mots)
-#else
-static u16 masque_tampon[3000];
-#endif
 static s8 zone_de[AP_H];						// ligne -> zone de palette des objets
 static const s16 flash_z0[OB_ZONES] = FLASH_Z, flash_z10[OB_ZONES] = FIN_FLASH_Z;
 static const s16 *flash_z = flash_z0;			// (zone 10 : couleurs de sa palette)
@@ -1991,7 +1896,6 @@ static void objet_e(const u8 *e, const u8 *base, s16 x, s16 y, s16 l0 = 0, s16 h
 	}
 }
 
-#ifdef PLAINE_1M
 // (1 Mo) images retournees du heros et de ses extensions : OBJ1M.BIN n'a que leur entree (w, h, dx, dy) ; elles sont
 // fabriquees depuis l'image normale dans un tampon (refait quand l'image demandee change) : groupes dans l'ordre inverse,
 // bits de chaque mot retournes. L'image retournee du fichier est recadree sur ses pixels ; le bloc retourne commence
@@ -2162,9 +2066,7 @@ static const u8 *heros_retourne(s16 img, s16 img_n, u8 *buf, s32 taille, s16 &de
 }
 static u8 ret_heros[2176], ret_ext[640];		// (le plus grand : heros 2 112 octets, deux variantes de couleur ; extension 512 ;
 												//  trop petit : pas dessinee)
-#endif
 
-#ifdef PLAINE_1M
 // (1 Mo) images des creatures et ennemis d'une seule zone : une region de ob_data, celles de la zone 0 (OBJ1M.BIN) ou de
 // la zone 4 (OBJZ0.BIN, OBJZ4.BIN : decalage de la region, puis son contenu ; compacte.py objets1m), relue au passage
 // de zone (comme l'original, qui charge les ennemis de la zone 4 a la base $13de) ; seulement quand plus rien de
@@ -2211,7 +2113,6 @@ static void objets_zone_suivre()
 	}
 	zone_objets = zone;
 }
-#endif
 
 // image fixe img au pixel x de la ligne y d'un tampon lineaire (bandeau : lignes de 160 octets), une variante
 static inline void objet(s16 img, s16 x, s16 y, s16 l0 = 0, s16 h = -1, s16 bas = AP_H, bool flash = false)
@@ -2353,7 +2254,6 @@ static void dessiner_objets(s16 b, s16 w0, s32 camera, const s16 *p0)
 	if (mort || flash || !invuln || (image_compte & 1))
 	{
 		s16 dg = direction < 0 ? OB_HEROS_NB : 0;
-#ifdef PLAINE_1M
 		if (dg)									// (1 Mo : image retournee fabriquee au dessin)
 		{
 			const u8 *er = heros_retourne(OB_HEROS + dg + heros_img, OB_HEROS + heros_img, ret_heros, sizeof(ret_heros),
@@ -2372,13 +2272,11 @@ static void dessiner_objets(s16 b, s16 w0, s32 camera, const s16 *p0)
 			}
 		}
 		else
-#endif
 		objet(OB_HEROS + dg + heros_img, HEROS_X, heros_y, heros_ligne0, heros_haut, AP_H, flash && !mort);
 		s16 ext = heros_img == HEROS_POING ? HEROS_EXT_16 : heros_img == HEROS_PBAS ? HEROS_EXT_21 :
 			heros_img == HEROS_PIED ? HEROS_EXT_23 : -1;
 		if (ext >= 0 && !mort)
 		{
-#ifdef PLAINE_1M
 			if (direction < 0)					// (1 Mo : extension retournee fabriquee au dessin)
 			{
 				const u8 *er = heros_retourne(OB_EXT + ext + OB_EXT_NB, OB_EXT + ext, ret_ext, sizeof(ret_ext), ret_ext_img,
@@ -2396,7 +2294,6 @@ static void dessiner_objets(s16 b, s16 w0, s32 camera, const s16 *p0)
 				}
 			}
 			else
-#endif
 			objet(OB_EXT + ext + (direction < 0 ? OB_EXT_NB : 0), direction < 0 ? HEROS_X - 16 : HEROS_X + 32,
 				heros_y, heros_ligne0, heros_haut, AP_H, flash != 0);
 		}
@@ -2466,7 +2363,6 @@ static void effacer_premier_plan(s32 camera);
 static s16 anc_ut[2][NA_MAX][16], anc_dt[2][NA_MAX][16];	// fond ancre, par table (plaine, zone 10) : position de chaque
 static bool anc_faits[2];									//  bande par rapport au premier plan ; ecart apres l'intervalle
 #endif
-#ifdef PLAINE_1M
 // (1 Mo) fond ancre de l'intervalle i dans anc_buf : chaque bande a sa version (Blitter), n lignes de plus au plus ;
 // anc_calc : l'intervalle prepare (-1 au chargement de la plaine : anc_buf neuf). Prepare par tranches avant d'entrer
 // dans l'intervalle (composer : ANC_TRANCHE lignes par image ; en une fois, ~150 lignes : une image en retard, un
@@ -2508,7 +2404,6 @@ static bool anc_preparer(s16 (*anc_u)[16], s16 i, s16 n)
 	anc_prep_i = -1;
 	return true;
 }
-#endif
 
 // camera : celle du jeu (2 x base) ; zone 10 (src/finale.inl) : le premier plan d'une camera decalee (cr), le fond
 // et le mur a la base de la zone 0 qui lui correspond
@@ -2601,9 +2496,6 @@ static void composer(s16 b, s32 camera_jeu)
 		mur_bascule = false;
 		preparer_plans(w0);
 		PROF(8);
-#ifndef PLAINE_1M
-		retoucher_lignes(w0, mode_l, lg, plans_lignes, &suites[0][0], plan_vide2, AP_H);
-#endif
 		PROF(10);
 		plans_w0 = w0;
 #if PROFIL
@@ -2678,10 +2570,8 @@ static void composer(s16 b, s32 camera_jeu)
 						break;
 					o = (s16)((c + anc_u[i][k]) % 320);
 					dans = true;
-#ifdef PLAINE_1M
 					// (1 Mo) fond ancre de l'intervalle i (le reste, s'il n'a pas ete prepare avant d'y entrer)
 					anc_preparer(anc_u, i, AP_H);
-#endif
 					break;
 				}
 				d = anc_d[i][k];
@@ -2714,14 +2604,10 @@ static void composer(s16 b, s32 camera_jeu)
 		if (j0 >= 20)
 			j0 -= 20;
 		cfg.b[cfg.nb].n = y1 - y0;
-#ifdef PLAINE_1M
 		cfg.b[cfg.nb].src = anc_buf + (s32)y0 * ANC_PAS + j0 * 8;	// (la version est deja celle de la bande)
-#else
-		cfg.b[cfg.nb].src = fond_bandes[k] + (((u & 15) >> FOND_Q) * NG_SRC + j0) * 8;
-#endif
 		cfg.nb++;
 	}
-#if defined(PLAINE_1M) && defined(ANCRES)
+#if defined(ANCRES)
 	{											// (1 Mo) hors des intervalles ancres : celui qui approche (a moins de 640 px)
 		s16 proche = -1;						//  est prepare par tranches (anc_preparer)
 		s32 dmin = 640;
@@ -2767,11 +2653,7 @@ static void composer(s16 b, s32 camera_jeu)
 		for (s16 k = 0; k < cfg.nb; k++)
 			for (s16 i = 0; i < cfg.b[k].n && y < AP_H; i++, y++)
 			{
-#ifdef PLAINE_1M
 				bl[y].decalage = (u32)i * ANC_PAS;
-#else
-				bl[y].decalage = (u32)i * FOND_PAS;
-#endif
 				bl[y].src = &cfg.b[k].src;
 			}
 		s16 r0 = tf ? ancres_f_y[anc_i] / (AP_H / RANGEES) - 1 : 0;	// (zone 10 : rangees au-dessus du premier plan de
@@ -2786,9 +2668,7 @@ static void composer(s16 b, s32 camera_jeu)
 		anc_prec[b] = en_titre ? -1 : anc_i;
 	if (anc_i < 0)
 #endif
-#ifdef PLAINE_1M
 	if (false)									// (1 Mo : hors des intervalles ancres, aucune tuile a l'ecran)
-#endif
 	if (!en_titre && !meme)						// (ecran de titre : aucune ligne du ruban affichee ; il est recompose
 	{											//  en entier au debut de la partie : fenetre_prec)
 	composer_lignes(&cfg);
@@ -2845,9 +2725,7 @@ static void composer(s16 b, s32 camera_jeu)
 			plan_mur_w0 = mur_w0;
 		}
 		static compo_t cm;
-#ifdef PLAINE_1M
 		static s16 hb_y[16], hb_j0[16], hb_s[16];
-#endif
 		u8 *rm = mur_ruban[b];
 		cm.dst = rm + 8 * (s32)MUR_DEC(mur_w0);
 		cm.lignes = plans_mur_lignes;
@@ -2866,11 +2744,9 @@ static void composer(s16 b, s32 camera_jeu)
 			if (j0 >= 20)
 				j0 -= 20;
 			s16 saut = y0 < PL_MUR_Y ? PL_MUR_Y - y0 : 0;
-#ifdef PLAINE_1M
 			hb_y[cm.nb] = y0 + saut;			// (1 Mo : herbe decalee par le Blitter, voir plus bas)
 			hb_j0[cm.nb] = j0;
 			hb_s[cm.nb] = u & 15;
-#endif
 			cm.b[cm.nb].n = y1 - y0 - saut;
 			cm.b[cm.nb].src = fond_bandes[k] + (((u & 15) >> FOND_Q) * NG_SRC + j0) * 8 + (s32)saut * FOND_PAS;
 			cm.nb++;
@@ -2879,7 +2755,6 @@ static void composer(s16 b, s32 camera_jeu)
 		PROF(4);
 		if (!meme || mur_w0 != mur_prec[b])		// (camera identique : le mur aussi, sauf s'il vient de reapparaitre)
 		{
-#ifdef PLAINE_1M
 			// (1 Mo : sans code compile) composer_mur (src/compo.s) : ligne par ligne, les 21 groupes de la fenetre ; tuile
 			// du mur PL_MUR0 + colonne mod 10, ou trou (le fond : l'herbe) ; fond de chaque ligne : celui de cm
 			// herbe : chaque bande decalee par le Blitter dans le ruban du mur (herbe_blit), puis les pierres par-dessus
@@ -2926,9 +2801,6 @@ static void composer(s16 b, s32 camera_jeu)
 			mt.grp = grp;
 			mt.typ = typ;
 			composer_mur(&mt);
-#else
-			composer_code(&cm);
-#endif
 		}
 		mur_prec[b] = mur_w0;
 		PROF(9);
@@ -3116,7 +2988,7 @@ static const char *plaine_charger(const char *ecran = 0)
 	(void)ecran;
 #endif
 	CHRONO_PAS("debut");
-#if defined(PLAINE_1M) && !defined(FICHIER_FIN)
+#if !defined(FICHIER_FIN)
 #define FICHIER_FIN "PLFIN1M.BIN"				// (1 Mo, zone 10 : ses tuiles et sa palette, compacte.py plfin1m)
 #endif
 #ifdef FICHIER_FIN
@@ -3140,23 +3012,14 @@ static const char *plaine_charger(const char *ecran = 0)
 	MEM_TRACE("objets charges");
 	CHRONO_PAS("objets charges");
 #if ECRANS
-#ifdef PLAINE_1M								// (1 Mo : l'ecran de titre se charge en y entrant, dans la region des images de
 	for (s16 k = 0; k < 16 * BANDEAU; k++)		//  zone ; ici : les lignes du bandeau de la palette d'origine, que le jeu
 		pal_bandeau0[k] = pal[k];				//  remplace)
-#else
-	if (!charger_titre())
-		return "TITREL.BIN : lecture impossible";
-#endif
 #endif
 	MEM_TRACE("titre charge");
 	CHRONO_PAS("titre charge");
 	preparer_tables_code();
 	preparer_suites();
-#ifdef PLAINE_1M								// (1 Mo : pas de plans par ligne, composer_lignes ne sert pas : les tuiles ne
 	if (!preparer())							//  sont visibles que dans les intervalles ancres, composees par composer_bord)
-#else
-	if (!preparer() || !preparer_lignes())
-#endif
 		return "memoire insuffisante";
 	MEM_TRACE("prepare");
 	CHRONO_PAS("prepare");
@@ -3187,7 +3050,7 @@ static const char *plaine_charger(const char *ecran = 0)
 			return "memoire insuffisante";
 	}
 	MEM_TRACE("tampons alloues");
-#if defined(PLAINE_1M) && defined(HERBE_TEST)
+#if defined(HERBE_TEST)
 	{											// (verification de herbe_blit contre le calcul du 68000, s = 0-15, 21 lignes)
 		u8 *ta = mur_ruban[0], *tb = mur_ruban[1];
 		for (s16 sv = 0; sv < 16; sv++)
@@ -3283,10 +3146,6 @@ static void plaine_activer()
 	preparer_zones();
 	preparer_palettes_objets();
 #if ECRANS
-#ifndef PLAINE_1M								// (1 Mo : copiee en entrant dans l'ecran de titre, charger_titre)
-	for (s16 k = 0; k < 16 * AP_H; k++)			// palette des lignes 0-174 en jeu
-		pal_jeu[k] = pal[k];
-#endif
 	for (s16 k = 0; k < 16; k++)
 		pal0_jeu[k] = pal[k];
 #endif
@@ -3567,9 +3426,7 @@ int AGT_EntryPoint()
 	intro();
 	liberer_intro();
 	MEM_TRACE("intro liberee");
-#ifdef INTRO_1M
 	if (!tabl16_montre)							// (1 Mo : le tableau reste a l'ecran pendant la lecture de la plaine)
-#endif
 		tos_rendre();							// ecran du bureau (palette noire), ecran du materiel libere
 #else
 	printf("Plaine (STE) : chargement...\r\n");
@@ -3619,9 +3476,7 @@ int AGT_EntryPoint()
 	depart_plaine(CAMERA, CAMERA == 2 * PL_BASE_DEPART);
 	direction = dir;
 #if ECRANS
-#ifdef PLAINE_1M
 	titre_pret = charger_titre();				// (1 Mo : lu ici, sous le tableau de l'intro s'il est a l'ecran ; apres
-#endif											//  depart_plaine : la palette du jeu, pal, est copiee)
 	if (tableau16_fin())						// (1 Mo : le tableau de l'intro, montre pendant la lecture)
 		tos_rendre();
 #endif
@@ -3869,9 +3724,7 @@ int AGT_EntryPoint()
 				break;
 #endif
 			camera = cam;
-#ifdef PLAINE_1M
 			objets_zone_suivre();				// (1 Mo : images des creatures et ennemis de la zone)
-#endif
 			// tampon ni affiche ni en attente (triple tampon : une image en retard n'empeche pas de commencer la
 			// suivante ; jamais de dessin dans le tampon affiche : pas de dechirement)
 			b = tampon_libre(b);

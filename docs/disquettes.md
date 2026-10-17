@@ -9,7 +9,8 @@ de la place pour les pilotes) ; la version STE 1 Mo devient la version disquette
 - `make disquettes` -> `build/disquettes/BEAST1M1.ST`, `BEAST1M2.ST`, `BEAST1M3.ST` (`tools-py/disquettes.py`) :
   80 pistes, 2 faces, 10 secteurs (800 Ko, lu par tous les TOS du STE ; 793 clusters de 1 Ko), FAT12, 112 entrees
   de repertoire, secteur de demarrage non executable, numero de serie (octets 8-10) `B1n`.
-- Programme compresse (`tools-py/compacte_prg.py`) : BEAST1M.PRG 163 -> 67 Ko. Un decompacteur en tete (texte), le
+- Programme compresse (`tools-py/compacte_prg.py`) : BEAST1M.PRG 163 -> 67 Ko, `BEAST.PRG` sur la disquette 1 (un chemin
+  court : `A:\BEAST1M.PRG` debordait un tampon du TOS 1.62 au demarrage automatique de Hatari, CLAUDE.md). Un decompacteur en tete (texte), le
   flux lzm (`_lzm_depack` de src/lzm.s) ; au lancement il se recopie en haut de sa memoire, decompresse le programme
   d'origine a sa place, le reloge, vide son BSS, corrige la page de base et y saute. Memoire libre identique.
 - `CRANE.BIN`, `FELIC.BIN` et les ecrans de chargement `CH*.BIN` sont compresses (lzm, lus par `lire_dans`).
@@ -44,7 +45,7 @@ de mort de la plaine, `ecran_fin`).
 
 ## Tests (Hatari, lecteur reel : `--fastfdc off` ; plaine ~2500 VBL a lire)
 Variantes a module scripte, sans `OVL_FICHIER` : le module de test est mis sur les disquettes sous le nom SOUTER.OVL
-(`compacte_prg.py` du PRG en BEAST1M.PRG, dossier en tete de la liste de `disquettes.py`), changement de disquette
+(`compacte_prg.py` du PRG en BEAST.PRG, dossier en tete de la liste de `disquettes.py`), changement de disquette
 par le debogueur de Hatari (`setopt --disk-a`, a une VBL donnee) :
 - `BEAST1DQ` (+ SOUTOVLA) : arbre (demande de la 2 sur l'ecran d'entree), sortie (demande de la 1).
 - `BEAST1DJ` (+ SOUTOVLJ) : chateau (la 3), jetpack (la 2, ecran noir).

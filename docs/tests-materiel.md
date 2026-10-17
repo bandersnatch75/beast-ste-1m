@@ -46,7 +46,7 @@
   coupure pendant la lecture, l'image du titre arrive (sous Hatari : 1,2 s apres l'instant de l'original ; plus sur
   disquette), pas de plantage au retour de l'affichage.
 - **Version disquettes (docs/disquettes.md)** : copier `BEAST1M1.ST`-`3.ST` sur trois disquettes double face (800 Ko,
-  10 secteurs ; ex. Floppy Shop, HxC, Gotek), demarrer sur la 1, lancer BEAST1M.PRG. A verifier : le programme
+  10 secteurs ; ex. Floppy Shop, HxC, Gotek), demarrer sur la 1, lancer BEAST.PRG. A verifier : le programme
   compresse demarre (TOS 1.62 / 2.06), le message "Please insert disk ..." a chaque changement (ecran de chargement ou
   ecran noir), la disquette reconnue sans touche (lecture du secteur de demarrage toutes les 0,5 s : pas de bruit
   ou d'usure genants ? le moteur reste allume ?), le GEMDOS relit bien la nouvelle (`disque_changement`, src/disque.s),

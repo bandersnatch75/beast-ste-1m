@@ -1,4 +1,4 @@
-"""Donnees des ecrans du jeu complet (BEASTSTE.PRG, src/ecrans.inl) -> build/data :
+"""Donnees des ecrans du jeu complet (BEAST1M.PRG, src/ecrans.inl) -> build/data :
 - ecrans.h : police 5 x 7 du menu de l'ecran de titre de beast-falcon (make_assets.py POLICE_5X7), completee
   des chiffres 5-9, de J, W, X, Z et de quelques signes ; table des caracteres 32-95 (une ligne de 5 bits par
   rangee, bit 4 = colonne de gauche) ;
