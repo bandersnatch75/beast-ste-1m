@@ -117,7 +117,7 @@ def plaine1m(d, fond_y0=FOND_Y0, finale=False):
     blocs[0] = f[fond_y0:, 0].tobytes()   # (lignes 0-21 : sous le bandeau, jamais lues en jeu ; plaine.cpp, FOND_Y0)
     if fond_y0 and not finale:           # (elles le sont sur l'ecran de titre : FONDH1M.BIN, lu avec lui, ecrans.inl)
         with open(os.path.join(SORTIE_DIR, "FONDH1M.BIN"), "wb") as f_:
-            f_.write(f[:fond_y0, 0].tobytes())
+            f_.write(lzm_flux(f[:fond_y0, 0].tobytes())[0])	# (compresse : 7 -> 2,4 Ko, place sur la disquette 1)
     blocs[6] = b""                       # CODE
     blocs[7] = b""                       # CTAB
     if finale:                           # (zone 10 : sa palette a la place de PAL)

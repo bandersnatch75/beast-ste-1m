@@ -2195,6 +2195,9 @@ static int souter_principal()
 				shift.setcolour(bb, 0, k, pal[k]);
 #endif
 #ifdef SOUTER_MODULE
+#ifdef SOUTER_1M
+		paquet_suivre();						// (1 Mo : le paquet de la zone du depart lu pendant l'ecran de chargement,
+#endif											//  pas au premier dessin : ~8 s de noir sur disquette)
 		if (so_param->attente && !so_param->attente())	// (jeu complet : fin de l'ecran de chargement ; Echap)
 		{
 			so_param->sortie = SO_SORTIE_ECHAP;

@@ -3461,7 +3461,10 @@ int AGT_EntryPoint()
 	intro();
 	liberer_intro();
 	MEM_TRACE("intro liberee");
-	tos_rendre();								// ecran du bureau (palette noire), ecran du materiel libere
+#ifdef INTRO_1M
+	if (!tabl16_montre)							// (1 Mo : le tableau reste a l'ecran pendant la lecture de la plaine)
+#endif
+		tos_rendre();							// ecran du bureau (palette noire), ecran du materiel libere
 #else
 	printf("Plaine (STE) : chargement...\r\n");
 	if (!bSTE)
@@ -3486,6 +3489,10 @@ int AGT_EntryPoint()
 #endif
 	{
 		const char *err = plaine_charger();
+#if ECRANS
+		if (err && tableau16_fin())				// (1 Mo : le tableau de l'intro, montre pendant la lecture)
+			tos_rendre();
+#endif
 		if (err)
 			return echec(err);
 	}
@@ -3505,6 +3512,13 @@ int AGT_EntryPoint()
 	s16 dir = AUTOTEST == 2 ? -1 : 1;
 	depart_plaine(CAMERA, CAMERA == 2 * PL_BASE_DEPART);
 	direction = dir;
+#if ECRANS
+#ifdef PLAINE_1M
+	titre_pret = charger_titre();				// (1 Mo : lu ici, sous le tableau de l'intro s'il est a l'ecran ; apres
+#endif											//  depart_plaine : la palette du jeu, pal, est copiee)
+	if (tableau16_fin())						// (1 Mo : le tableau de l'intro, montre pendant la lecture)
+		tos_rendre();
+#endif
 	long __attribute__((unused)) bench_vbl = 0;
 	static u32 etalon_vbl;
 #if BENCH_TOUR
@@ -3655,7 +3669,7 @@ int AGT_EntryPoint()
 					}
 					if (r == 1)					// ecran de chargement, puis la partie (musique 2 : depart_plaine)
 					{
-						if (ecran_chargement("CHMARAIS.BIN"))
+						if (partie_ecran())
 							titre_sortir();
 						else
 							titre_entrer();		// (Echap)

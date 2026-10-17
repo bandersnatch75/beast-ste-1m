@@ -16,7 +16,7 @@ les versions pour disque dur, celle-ci la version disquettes. Programme `BEAST1M
 `-DPLAINE_1M`, souterrains en module `SOUTER.OVL`) ; etude et choix de la version 1 Mo : `docs/version-1mo.md`.
 - `make disquettes` : `build/disquettes/BEAST1M1.ST`-`3.ST` (3 x 800 Ko, programme compresse) ; repartition,
   demande de changement de disquette (`ouvrir`, `disque_attendre`, `src/disque.s`), tests : `docs/disquettes.md`.
-  Variantes de test sur disquettes : `BEAST1DQ`, `BEAST1DJ`, `BEAST1DM`, `BEAST1DP`.
+  Variantes de test sur disquettes : `BEAST1DQ`, `BEAST1DR`, `BEAST1DJ`, `BEAST1DM`, `BEAST1DP`, `BEAST1DT`.
 
 ## Commandes
 - `make` : compile `src/beast.cpp` (+ `PROJECT_SRC_LIST`) avec AGT -> `build/src/beast.prg`,

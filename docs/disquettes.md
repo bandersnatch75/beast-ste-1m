@@ -17,7 +17,7 @@ de la place pour les pilotes) ; la version STE 1 Mo devient la version disquette
 ## Repartition (tools-py/disquettes.py, DISQUES)
 | disquette | contenu | occupe |
 |---|---|---|
-| 1 | programme, intro, titre, plaine, ecran de la partie (marais), ecrans d'entree (arbre, puits, chateau), crane | 775 Ko |
+| 1 | programme, intro (tableau en 16 couleurs), titre, plaine, ecran de la partie (marais), ecrans d'entree (arbre, puits, chateau), crane | 745 Ko |
 | 2 | SOUTER.OVL, arbre et puits, ecrans de sortie, jetpack (zones 8-9), ecran de sortie de la zone 9 | 738 Ko |
 | 3 | SOUTER.OVL, chateau, ses ecrans de sortie, zone 10 (et le son de la plaine), "Congratulations", crane, musique de fin | 685 Ko |
 
@@ -58,6 +58,27 @@ demande un peu plus que l'image, 32048 octets).
 Ecran de titre : il commence a la camera 3100, dans l'intervalle ancre de la foret de gauche (jusqu'a 3203) ; les
 montagnes y etaient ancrees (8 px par image, comme le sol) pendant ~28 VBL avant la parallaxe (2 px). Le titre n'a
 pas de premier plan : plus d'ancrage sur l'ecran de titre (`composer`, `!en_titre`).
+
+## Ecrans noirs apres les ecrans de chargement (2026-10-17, mesures sur disquette, captures toutes les 25 VBL)
+Variantes `BEAST1DR` (comme BEAST1DQ, ecrans jusqu'a la fin de leur texte) et `BEAST1DT` (intro, titre, bouton,
+marais, partie).
+- Entree de l'arbre (et du puits, du chateau) : 575 VBL de noir apres l'ecran. Le paquet de la zone du depart
+  (SOUTZn / CHATZn, `paquet_suivre`) n'etait lu qu'au premier dessin (`composer_fenetre`) : 422 VBL sur disquette, 30
+  sur disque dur. Lu maintenant avant `attente` (souter.cpp), pendant l'ecran : 25 VBL de noir.
+- Titre -> partie : 400 VBL de noir apres l'ecran du marais : les images de la zone 0 (OBJZ0, a la place de celles du
+  titre) etaient lues apres (`titre_sortir`). `partie_ecran` (ecrans.inl) les lit pendant l'ecran : 25 VBL.
+- Apres le tableau de l'intro : ~1800 VBL de noir (36 s : la plaine pour l'ecran de titre ; l'intro occupe la memoire
+  avant). Idee du proprietaire : le tableau en 16 couleurs au lieu de PhotoChrome (`TABL16.BIN`, make_ecrans.py
+  tableau16 : meme source, sans tramage, 31 Ko au lieu des 52 de TABLEAU.PCS). `intro_tableau16` (ecrans.inl) :
+  affiche sur l'ecran du TOS en basse resolution (hors du tas), fondus par la palette, musique depuis la file VBL du
+  TOS, clavier et joystick scrutes (interruption de l'ACIA seule coupee : l'horloge du TOS et le lecteur marchent) ;
+  il reste a l'ecran pendant la lecture de la plaine et des donnees du titre (`charger_titre` au lancement,
+  `titre_pret` ; `pal_jeu` recopiee a l'entree du titre, apres `plaine_activer`), fondu de sortie (`tableau16_fin`).
+  Noir restant : 75 VBL. Ecran de titre et debut de partie identiques au pixel pres (5 VBL plus tot).
+- Restent : apres REFL ~550 VBL (TITRE et le tableau, `intro_paire2`) ; avant chaque ecran de chargement 150-225 VBL
+  (le fichier de l'ecran lui-meme).
+- Place sur la disquette 1 : aussi FONDH1M.BIN (7 -> 2,4 Ko) et les banques son SONIN1M, SONPL1M (-3 Ko chacune)
+  compresses (lus par lire_fichier ; 18 octets de plus en memoire) : 745 Ko sur 793.
 
 ## A faire / non verifie
 - Sur vraie machine : lecteur et vitesse reels, changement de disquette a la main (`docs/tests-materiel.md`).

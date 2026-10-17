@@ -253,9 +253,15 @@ static void *tos_log, *tos_phys;
 static s16 tos_rez;
 static u16 tos_pal[16];
 
+#ifdef INTRO_1M									// (1 Mo : le tableau en 16 couleurs, TABL16.BIN : intro_tableau16)
+static const int INTRO_NB = 3;
+static const char *const intro_noms[INTRO_NB] = { "PSY.PCS", "REFL.PCS", "TITRE.PCS" };
+static u8 *tabl16;								// palette et image (lu avec TITRE ; libere une fois a l'ecran)
+#else
 static const int INTRO_NB = 4;
-static image_pcs_t intro_img[INTRO_NB];
 static const char *const intro_noms[INTRO_NB] = { "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABLEAU.PCS" };
+#endif
+static image_pcs_t intro_img[INTRO_NB];
 static u8 *intro_son, *intro_corr;
 static long intro_t_corr;
 
@@ -319,6 +325,11 @@ static void liberer_intro()
 	if (intro_son)
 		Mfree(intro_son);
 	intro_son = intro_corr = 0;
+#ifdef INTRO_1M
+	if (tabl16)									// (Echap : le tableau n'a pas ete montre)
+		Mfree(tabl16);
+	tabl16 = 0;
+#endif
 	for (s16 i = INTRO_NB - 1; i >= 0; i--)
 		pcs_liberer(intro_img[i]);
 }
@@ -539,6 +550,7 @@ static bool intro_image(const image_pcs_t &p, u32 fin)
 	return false;
 }
 
+#ifndef INTRO_1M
 static void intro_tableau(const image_pcs_t &p)
 {
 	for (s16 k = 15; k >= 0; k--)
@@ -563,6 +575,7 @@ static void intro_tableau(const image_pcs_t &p)
 	son_arret();
 	intro_vbl();
 }
+#endif
 
 #ifndef INTRO
 #define INTRO 1									// 0 : pas d'intro (variantes de test)
@@ -593,30 +606,149 @@ static bool etape_son(const char *t)			// (mesure, MEM_ATTENTE : trames ou le so
 // referme (il coupe les interruptions du MFP, horloge du TOS comprise : pas de lecture du disque sous lui) ; la
 // musique continue depuis la file VBL du TOS ; le temps passe est ajoute au compteur de l'intro (pcs_vbls)
 static void intro_vbl_tos() { son_vbl(); }
+static s16 file_vbl_ajouter(void (*r)())		// routine dans une place libre de la file VBL du TOS ; -1 : pleine
+{
+	void (**file)() = *(void (***)())0x456;
+	s16 nf = *(volatile s16 *)0x454;
+	for (s16 k = 0; k < nf; k++)
+		if (!file[k])
+		{
+			file[k] = r;
+			return k;
+		}
+	return -1;
+}
+static void file_vbl_retirer(s16 k)
+{
+	if (k >= 0)
+		(*(void (***)())0x456)[k] = 0;
+}
+
+// le tableau en 16 couleurs (TABL16.BIN, make_ecrans.py tableau16 : 16 couleurs, 32000 octets ; compresse), dans un
+// bloc a lui jusqu'a son affichage
+static const s32 TABL16_MAX = 32032 + 256;		// (decompression sur place : le flux un peu au-dela de l'image)
+static bool tabl16_lire()
+{
+	tabl16 = (u8 *)Malloc(TABL16_MAX);
+	if (!tabl16)
+		return false;
+	bool ok = false;
+	long f = ouvrir("TABL16.BIN");
+	if (f >= 0)
+	{
+		u32 t[3];								// "LZM1", taille, ecart
+		long n = Fseek(0, (short)f, 2) - 12;
+		Fseek(0, (short)f, 0);
+		if (Fread((short)f, 12, t) == 12 && t[0] == 0x4c5a4d31 && t[1] == 32032 && (long)t[2] + n <= TABL16_MAX
+			&& Fread((short)f, n, tabl16 + t[2]) == n)
+		{
+			lzm_depack(tabl16 + t[2], tabl16, 32032);
+			ok = true;
+		}
+		Fclose((short)f);
+	}
+	if (!ok)
+	{
+		Mfree(tabl16);
+		tabl16 = 0;
+	}
+	return ok;
+}
+
 static bool intro_paire2()
 {
 	pcs_montrer(0, 0, 0, 2);
 	intro_vbl();
 	pcs_fermer();
-	void (**file)() = *(void (***)())0x456;
-	s16 nf = *(volatile s16 *)0x454, f = -1;
-	for (s16 k = 0; k < nf && f < 0; k++)
-		if (!file[k])
-			f = k;
 	u32 v0 = *(volatile u32 *)0x462;
-	if (f >= 0 && pcs_suite)
-		file[f] = intro_vbl_tos;
+	s16 f = pcs_suite ? file_vbl_ajouter(intro_vbl_tos) : -1;
 	pcs_liberer(intro_img[1]);
 	pcs_liberer(intro_img[0]);
-	bool ok = charger_images(2, INTRO_NB);
-	if (f >= 0)
-		file[f] = 0;
+	bool ok = charger_images(2, INTRO_NB) && tabl16_lire();
+	file_vbl_retirer(f);
 	u32 dv = *(volatile u32 *)0x462 - v0;
 	pcs_ouvrir();
 	pcs_vbls += dv;
 	return ok;
 }
+
+// (1 Mo) le tableau en 16 couleurs, apres TITRE (affichage PhotoChrome referme) : sur l'ecran du TOS, en basse
+// resolution (hors du tas : il reste a l'ecran pendant la lecture de la plaine, tableau16_fin), fondu par la palette ;
+// la musique depuis la file VBL du TOS, jusqu'a la fin de son fondu ; clavier et joystick scrutes (pcs_entree) :
+// l'interruption de l'ACIA est coupee jusqu'a tableau16_fin (le reste du MFP tourne : l'horloge du TOS, le lecteur)
+static u16 tabl16_pal[16];
+static bool tabl16_montre;
+static u8 tabl16_ierb;							// IERB du MFP avant (bit 6 : l'ACIA)
+static void tabl16_palier(s16 k)				// palier k : 0 l'image, 15 noir
+{
+	for (s16 c = 0; c < 16; c++)
+		((volatile u16 *)0xffff8240)[c] = fondu_ste(tabl16_pal[c], k);
+}
+static bool tabl16_vbl()						// une VBL (du TOS) ; true : bouton, Espace, Entree ou Echap
+{
+	u32 v = *(volatile u32 *)0x462;
+	while (*(volatile u32 *)0x462 == v) { }
+	long e = pcs_entree();
+	if (e & 2)
+		intro_echap = true;
+	return (e & 3) != 0;
+}
+static void intro_tableau16()
+{
+	for (s16 c = 0; c < 16; c++)
+		tabl16_pal[c] = ((const u16 *)tabl16)[c];
+	tabl16_ierb = *(volatile u8 *)0xfffffa09;
+	*(volatile u8 *)0xfffffa09 = (u8)(tabl16_ierb & ~0x40);
+	tabl16_palier(15);
+	Setscreen(tos_log, tos_phys, 0);			// basse resolution (l'ecran est efface)
+	Vsync();
+	tabl16_palier(15);
+	const u32 *src = (const u32 *)(tabl16 + 32);
+	u32 *dst = (u32 *)tos_phys;
+	for (s16 k = 0; k < 8000; k++)
+		dst[k] = src[k];
+	Mfree(tabl16);
+	tabl16 = 0;
+	tabl16_montre = true;
+	s16 f = file_vbl_ajouter(intro_vbl_tos);
+	for (s16 k = 15; k >= 0; k--)
+	{
+		tabl16_palier(k);
+		for (s16 v = 0; v < INTRO_PALIER; v++)
+			tabl16_vbl();
+	}
+	pcs_entree();								// (un appui pendant le fondu ne compte pas)
+	for (s16 v = 0; v < INTRO_AUTO && !intro_echap; v++)
+		if (tabl16_vbl())
+			break;
+	son_fondu();								// fondu de la musique ($554), jusqu'a sa fin
+	for (s16 v = 0; v < INTRO_FONDU_MAXI && !son_fini; v++)
+		tabl16_vbl();
+	file_vbl_retirer(f);
+}
 #endif
+
+// apres la lecture de la plaine : fondu de sortie du tableau (1 Mo), le clavier rendu au TOS ; true : il etait montre
+static bool tableau16_fin()
+{
+#ifdef INTRO_1M
+	if (!tabl16_montre)
+		return false;
+	for (s16 k = 0; k <= 15; k++)
+	{
+		tabl16_palier(k);
+		for (s16 v = 0; v < INTRO_PALIER; v++)
+			Vsync();
+	}
+	while (*(volatile u8 *)0xfffffc00 & 1)		// (octets du clavier arrives pendant ce temps : jetes)
+		(void)*(volatile u8 *)0xfffffc02;
+	*(volatile u8 *)0xfffffa09 = tabl16_ierb;
+	tabl16_montre = false;
+	return true;
+#else
+	return false;
+#endif
+}
 
 static void intro()
 {
@@ -644,16 +776,21 @@ static void intro()
 		|| ETAPE("titre");
 	(void)saut;
 #ifdef INTRO_1M
-	if (!intro_echap && !intro_img[3].fichier)	// (bouton avant le noir : le tableau n'est pas encore lu)
+	if (!intro_echap && !tabl16)				// (bouton avant le noir : le tableau n'est pas encore lu)
 		intro_paire2();
-#endif
+#else
 	if (!intro_echap && intro_img[3].fichier)
 		intro_tableau(intro_img[3]);
+#endif
 	ETAPE("tableau");
 	pcs_montrer(0, 0, 0, 2);
 	intro_vbl();
 	pcs_fermer();
 	pcs_suite = 0;
+#ifdef INTRO_1M
+	if (!intro_echap && tabl16)
+		intro_tableau16();
+#endif
 	son_fin();
 #ifdef MEM_ATTENTE
 	printf("BENCH intro : %ld VBL, son pas fini a temps %ld fois\r\n", (long)(pcs_vbls - intro_t0), (long)pcs_sauts);
@@ -1060,12 +1197,6 @@ static bool charg_fin()
 	return charg.partie;
 }
 
-// ecran de chargement sans lecture (titre -> partie : la plaine est deja en memoire) ; true : la partie ; false : Echap
-static bool ecran_chargement(const char *nom)
-{
-	charg_debut(nom, fond0b_bloc);
-	return charg_fin();
-}
 
 #ifdef DISQUETTES
 // Version disquettes (docs/disquettes.md) : changement de disquette. Chaque disquette a son marqueur BEAST1M.Dn ;
@@ -1241,6 +1372,7 @@ static void entree_objet(u8 *e8, s16 w, s16 h, u32 o_masque, u32 o_plans)
 	e[12] = e[13] = 0;							// (pas de recadrage : dx, dy)
 }
 
+static bool titre_pret;							// (1 Mo) deja lu au lancement, sous le tableau de l'intro (AGT_EntryPoint)
 static bool charger_titre()
 {
 	long t;
@@ -1596,7 +1728,12 @@ static void titre_entrer()
 {
 	finale_quitter();							// (zone 10 : la plaine de la zone 0 relue)
 #ifdef PLAINE_1M
-	charger_titre();							// (1 Mo : dans la region des images de zone)
+	if (!titre_pret)
+		charger_titre();						// (1 Mo : dans la region des images de zone)
+	else										// (lu au lancement, avant plaine_activer, qui ecrit la palette du bandeau
+		for (s16 k = 0; k < 16 * AP_H; k++)		//  du jeu dans pal : pal_jeu comme charger_titre l'aurait copiee ici)
+			pal_jeu[k] = pal[k];
+	titre_pret = false;
 #endif
 	ticks_jeu = 0;
 	en_titre = true;
@@ -1621,6 +1758,25 @@ static void titre_entrer()
 	titre_joy = 0xff;							// (directions deja tenues : pas de bascule)
 }
 
+// titre -> partie : l'ecran du marais (la plaine est deja en memoire ; true : la partie, false : Echap) ; (1 Mo) les images de la zone 0, a la place de
+// celles du titre, lues pendant l'ecran (apres : ~8 s de noir sur disquette ; Echap : titre_entrer relit le titre)
+static bool partie_ecran()
+{
+	charg_debut("CHMARAIS.BIN", fond0b_bloc);
+#ifdef PLAINE_1M
+	for (s16 k = 0; k < 16 * AP_H; k++)			// (pal_jeu est dans la region, que les images vont recouvrir :
+		((u16 *)pal)[k] = pal_jeu[k];			//  copiee d'abord ; titre_sortir : preparer_palette)
+	pal_jeu = 0;
+	s16 z = zone;
+	en_titre = false;
+	zone = 0;
+	objets_zone_suivre();
+	zone = z;
+	en_titre = true;
+#endif
+	return charg_fin();
+}
+
 static void titre_sortir()
 {
 	en_titre = false;
@@ -1628,7 +1784,10 @@ static void titre_sortir()
 	titre_ciel = 0;
 	for (s16 b = 0; b < NB_TAMPONS; b++)
 		bandeau[b] = bandeau_jeu[b];
-	jeu_palette();
+	if (pal_jeu)
+		jeu_palette();
+	else										// (1 Mo : pal_jeu deja copiee pendant l'ecran du marais, partie_ecran)
+		preparer_palette();
 	mur_toujours(titre_mur_foret);
 	plans_deja = false;
 	structure_ver++;

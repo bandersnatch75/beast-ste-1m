@@ -10,6 +10,8 @@
   masque et 4 plans ; puis le grand arbre de l'attract mode (objet, 3 couleurs : voir arbre()) ;
 - CRANE.BIN : ecran de fin de partie (crane du Beast, comme beast-falcon crane8 : fichier $386b0, palette
   $3765a) ramene de 21 a 16 couleurs ; 16 mots de palette du STE puis 32000 octets (basse resolution) ;
+- TABL16.BIN : (1 Mo, version disquettes) le grand tableau de l'intro en 16 couleurs (au lieu de TABLEAU.PCS) : meme
+  source que make_intro.py, 320 x 240 coupe a 200 lignes, sans tramage ; format du crane ;
 - CH<nom>.BIN : ecran de chargement (beast-falcon make_assets.py chargement, loc_2a74e de l'original) : voir
   chargement().
 
@@ -94,6 +96,21 @@ def crane():
         idx = np.where(idx == 0, 255, idx)
         idx = np.where(idx == noir, 0, idx)
         idx = np.where(idx == 255, noir, idx).astype(np.uint8)
+    return struct.pack(">16H", *[ste(c) for c in p]) + planaire(idx)
+
+
+def tableau16():
+    """Le tableau de l'intro (make_intro.TABLEAU) en 16 couleurs du STE, sans tramage (le tableau tient sur la
+    disquette 1 : 31 Ko compresse) ; la plus sombre en couleur 0 (bordures)."""
+    im = Image.open(make_intro.TABLEAU).convert("RGB").resize(make_intro.TABLEAU_TAILLE, Image.LANCZOS)
+    t = (im.size[1] - 200) // 2
+    im = im.crop((0, t, 320, t + 200))
+    q0 = im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+    p = (np.round(np.array(q0.getpalette()[:48]).reshape(16, 3) / 17) * 17).astype(int)   # (4 bits par composante)
+    p = p[np.argsort((p ** 2).sum(1), kind="stable")]                                       # (la plus sombre : 0)
+    pim = Image.new("P", (1, 1))
+    pim.putpalette([int(x) for x in p.flatten()] + [0] * (768 - 48))
+    idx = np.array(im.quantize(palette=pim, dither=Image.Dither.NONE), np.uint8)
     return struct.pack(">16H", *[ste(c) for c in p]) + planaire(idx)
 
 
@@ -357,6 +374,8 @@ def main():
         f.write(crane())
     with open(os.path.join(sortie, "FELIC.BIN"), "wb") as f:
         f.write(felic())
+    with open(os.path.join(sortie, "TABL16.BIN"), "wb") as f:
+        f.write(tableau16())
     with open(os.path.join(sortie, "TITREL.BIN"), "wb") as f:
         f.write(logo())
     with open(os.path.join(sortie, "DISQUE.BIN"), "wb") as f:
@@ -367,7 +386,7 @@ def main():
     for nom, texte in CHARG_ECRANS.items():
         with open(os.path.join(sortie, f"CH{nom}.BIN"), "wb") as f:
             f.write(chargement(texte))
-    print("ecrans.h, titre.h, CRANE.BIN, FELIC.BIN, TITREL.BIN, CH*.BIN")
+    print("ecrans.h, titre.h, CRANE.BIN, FELIC.BIN, TABL16.BIN, TITREL.BIN, CH*.BIN")
 
 
 if __name__ == "__main__":

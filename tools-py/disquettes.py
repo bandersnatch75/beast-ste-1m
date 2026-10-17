@@ -18,7 +18,7 @@ import time
 COMMUNS = ["DISQUE.BIN"]
 DISQUES = {
     1: ["BEAST1M.PRG",                                                      # programme
-        "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABLEAU.PCS", "SONIN1M.BIN", "SONINTRO.COR",    # intro
+        "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABL16.BIN", "SONIN1M.BIN", "SONINTRO.COR",     # intro (tableau en 16 couleurs)
         "TITREL.BIN", "FONDH1M.BIN",                                        # ecran de titre
         "PLAIN1M.BIN", "OBJ1M.BIN", "OBJZ0.BIN", "OBJZ4.BIN", "SONPL1M.BIN", "SONPLAIN.COR",  # plaine
         "CHMARAIS.BIN", "CHARBRE.BIN", "CHPUITE.BIN", "CHCHATE.BIN",        # ecrans : partie, entrees
