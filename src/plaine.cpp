@@ -592,7 +592,8 @@ static bool charger(const char *nom)
 // objets (make_objets.py) : images, tables des ennemis, des creatures, du heros
 #ifdef PLAINE_1M
 static s16 zone_objets;							// (1 Mo) zone des images de la region (objets_zone_suivre)
-static s16 ret_heros_img = -1, ret_ext_img = -1;	// (images retournees deja faites : heros_retourne ; refaites apres
+static s16 ret_heros_img = -1, ret_ext_img = -1;
+static u8 ret_heros_z, ret_ext_z;					// (variantes de couleurs retournees de l'image faite)	// (images retournees deja faites : heros_retourne ; refaites apres
 #endif												//  la lecture des objets, ceux de la zone 10 ont leurs couleurs)
 static bool charger_objets()
 {
@@ -1856,6 +1857,11 @@ static u8 *d_sauve, *d_sauve_fin;
 // a la ligne bas ; flash : silhouette de la couleur claire de chaque zone
 // (e : entree de OB_ENTREE octets de l'image, decalages depuis base ; objet() : image de OBJETS.BIN ; image recadree
 // sur ses pixels : coin (dx, dy) de la boite d'origine, les lignes l0 a l0 + h sont celles de la boite d'origine)
+#ifdef RETOURNE_VERIF
+static u8 objet_zones;							// (verification : zones des passes du dernier objet_e)
+static u32 retourne_zones;						// (images retournees dessinees avec une variante pas faite)
+static u32 retourne_essais, retourne_erreurs;	// (verification : lignes retournees, mots differents de la version C)
+#endif
 static void objet_e(const u8 *e, const u8 *base, s16 x, s16 y, s16 l0 = 0, s16 h = -1, s16 bas = AP_H,
 	bool flash = false)
 {
@@ -1888,6 +1894,9 @@ static void objet_e(const u8 *e, const u8 *base, s16 x, s16 y, s16 l0 = 0, s16 h
 	{
 		u8 m = sg->mode;
 		s16 bande = sg->bande, z = sg->zone;
+#ifdef RETOURNE_VERIF
+		objet_zones |= z >= 0 && z < 4 ? (u8)(1 << z) : (u8)15;
+#endif
 		s16 yf = sg->y1 < y1 ? sg->y1 : y1;
 		s32 px;
 		u8 *ligne;
@@ -1988,90 +1997,144 @@ static void objet_e(const u8 *e, const u8 *base, s16 x, s16 y, s16 l0 = 0, s16 h
 // bits de chaque mot retournes. L'image retournee du fichier est recadree sur ses pixels ; le bloc retourne commence
 // pad = 16 w - (largeur des pixels) plus a gauche : dx - pad (rendu identique)
 static u8 rev8[256];
-static const u8 *heros_retourne(s16 img, s16 img_n, u8 *buf, s32 taille, s16 &deja)
+extern "C" {									// (src/retourne.s : les boucles de heros_retourne)
+void retourner_masque(const u16 *ms, u16 *md, u32 w, u32 h, const u8 *rev8);
+void retourner_plans(const u16 *ps, u16 *pd, u32 w, u32 h, const u8 *rev8);
+}
+// (1 Mo) variantes de couleurs (zones de palette des segments, bits 0-3) des lignes ou objet_e dessinera l'image e en y
+// (memes calculs que lui)
+static u8 zones_objet(const u8 *e, s16 y, s16 l0, s16 h)
 {
-	if (deja == img)
-		return buf;
-	if (!rev8[1])
-		for (s16 i = 0; i < 256; i++)
-		{
-			u8 r = 0;
-			for (s16 k = 0; k < 8; k++)
-				if (i & (1 << k))
-					r |= (u8)(0x80 >> k);
-			rev8[i] = r;
-		}
-	const u8 *en = ob_img + OB_ENTREE * img_n, *ef = ob_img + OB_ENTREE * img;
-	s16 w = lw(en), h = lw(en + 2);
-	const u16 *ms = (const u16 *)(ob_data + ll(en + 4));
-	u32 om = 32, ov[4];
-	s32 fin = om + 2L * (w + 2) * h;
-	for (s16 z = 0; z < 4; z++)					// variantes de couleurs : les memes plans partages
-	{
-		ov[z] = 0;
-		for (s16 k = 0; k < z; k++)
-			if (ll(en + 8 + 4 * k) == ll(en + 8 + 4 * z))
-				ov[z] = ov[k];
-		if (!ov[z])
-		{
-			ov[z] = fin;
-			fin += 8L * w * h;
-		}
-	}
-	if (fin > taille)
+	s16 dy = sw(e + 26), hr = lw(e + 2);
+	s16 a = l0 > dy ? l0 : dy, f = h < 0 || l0 + h > dy + hr ? dy + hr : l0 + h;
+	if (f <= a)
 		return 0;
-	s16 col = 0;								// colonne a droite du dernier pixel de l'image
-	for (s16 y = 0; y < h; y++)
-		for (s16 g = w; g >= 1; g--)
-		{
-			u16 m = ms[(s32)y * (w + 2) + g];
-			if (m)
+	s16 y0 = y + a - l0, y1 = y0 + f - a;
+	if (y0 < bandeau_h)
+		y0 = bandeau_h;
+	if (y1 > AP_H)
+		y1 = AP_H;
+	if (y0 >= y1)
+		return 0;
+	u8 z = 0;
+	const segment_t *sg = segs;
+	while (sg->y1 <= y0)
+		sg++;
+	for (;; sg++)
+	{
+		z |= sg->zone >= 0 && sg->zone < 4 ? (u8)(1 << sg->zone) : (u8)15;
+		if (sg->y1 >= y1)
+			break;
+	}
+	return z;
+}
+
+// image img = img_n retournee, dans buf : l'en-tete et le masque a chaque changement d'image ; les plans de chaque
+// variante de couleurs seulement quand une ligne de sa zone est dessinee (zones : zones_objet ; deja_z : faites)
+static const u8 *heros_retourne(s16 img, s16 img_n, u8 *buf, s32 taille, s16 &deja, u8 &deja_z, u8 zones)
+{
+	const u8 *en = ob_img + OB_ENTREE * img_n;
+	if (deja != img)
+	{
+		if (!rev8[1])
+			for (s16 i = 0; i < 256; i++)
 			{
-				s16 c = 16 * g;
-				while (!(m & 1))
-				{
-					m >>= 1;
-					c--;
-				}
-				if (c > col)
-					col = c;
-				break;
+				u8 r = 0;
+				for (s16 k = 0; k < 8; k++)
+					if (i & (1 << k))
+						r |= (u8)(0x80 >> k);
+				rev8[i] = r;
+			}
+		const u8 *ef = ob_img + OB_ENTREE * img;
+		s16 w = lw(en), h = lw(en + 2);
+		const u16 *ms = (const u16 *)(ob_data + ll(en + 4));
+		u32 om = 32, ov[4];
+		s32 fin = om + 2L * (w + 2) * h;
+		for (s16 z = 0; z < 4; z++)					// variantes de couleurs : les memes plans partages
+		{
+			ov[z] = 0;
+			for (s16 k = 0; k < z; k++)
+				if (ll(en + 8 + 4 * k) == ll(en + 8 + 4 * z))
+					ov[z] = ov[k];
+			if (!ov[z])
+			{
+				ov[z] = fin;
+				fin += 8L * w * h;
 			}
 		}
-	for (s16 k = 0; k < OB_ENTREE; k++)
-		buf[k] = ef[k];
-	*(u32 *)(buf + 4) = om;
-	for (s16 z = 0; z < 4; z++)
-		*(u32 *)(buf + 8 + 4 * z) = ov[z];
-	*(s16 *)(buf + 24) = (s16)(sw(ef + 24) - (16 * w - col));
-	u16 *md = (u16 *)(buf + om);
-	for (s16 y = 0; y < h; y++, ms += w + 2, md += w + 2)
-	{
-		md[0] = md[w + 1] = 0;
-		for (s16 i = 0; i < w; i++)
-		{
-			u16 m = ms[w - i];
-			md[1 + i] = (u16)((rev8[m & 255] << 8) | rev8[m >> 8]);
+		if (fin > taille)
+			return 0;
+		s16 col = 0;								// colonne a droite du dernier pixel de l'image
+		for (s16 y = 0; y < h; y++)
+			for (s16 g = w; g >= 1; g--)
+			{
+				u16 m = ms[(s32)y * (w + 2) + g];
+				if (m)
+				{
+					s16 c = 16 * g;
+					while (!(m & 1))
+					{
+						m >>= 1;
+						c--;
+					}
+					if (c > col)
+						col = c;
+					break;
+				}
+			}
+		for (s16 k = 0; k < OB_ENTREE; k++)
+			buf[k] = ef[k];
+		*(u32 *)(buf + 4) = om;
+		for (s16 z = 0; z < 4; z++)
+			*(u32 *)(buf + 8 + 4 * z) = ov[z];
+		*(s16 *)(buf + 24) = (s16)(sw(ef + 24) - (16 * w - col));
+		retourner_masque(ms, (u16 *)(buf + om), (u32)w, (u32)h, rev8);	// (src/retourne.s)
+#ifdef RETOURNE_VERIF
+		{											// (verification : la version C d'avant, comparee)
+			const u16 *s_ = ms;
+			const u16 *md = (const u16 *)(buf + om);
+			for (s16 y = 0; y < h; y++, s_ += w + 2, md += w + 2)
+			{
+				retourne_essais++;
+				if (md[0] || md[w + 1])
+					retourne_erreurs++;
+				for (s16 i = 0; i < w; i++)
+				{
+					u16 m = s_[w - i];
+					if (md[1 + i] != (u16)((rev8[m & 255] << 8) | rev8[m >> 8]))
+						retourne_erreurs++;
+				}
+			}
 		}
+#endif
+		deja = img;
+		deja_z = 0;
 	}
+	s16 w = lw(en), h = lw(en + 2);
+	u32 ov[4];
+	for (s16 z = 0; z < 4; z++)
+		ov[z] = *(const u32 *)(buf + 8 + 4 * z);
 	for (s16 z = 0; z < 4; z++)
 	{
-		bool fait = false;
-		for (s16 k = 0; k < z; k++)
-			fait |= ov[k] == ov[z];
-		if (fait)
+		if (!(zones & (1 << z)) || (deja_z & (1 << z)))
 			continue;
 		const u16 *ps = (const u16 *)(ob_data + ll(en + 8 + 4 * z));
-		u16 *pd = (u16 *)(buf + ov[z]);
+		retourner_plans(ps, (u16 *)(buf + ov[z]), (u32)w, (u32)h, rev8);
+		for (s16 k = 0; k < 4; k++)				// (variantes aux memes plans : faites aussi)
+			if (ov[k] == ov[z])
+				deja_z |= (u8)(1 << k);
+#ifdef RETOURNE_VERIF
+		const u16 *pd = (const u16 *)(buf + ov[z]);
 		for (s16 y = 0; y < h; y++, ps += 4 * w, pd += 4 * w)
 			for (s16 i = 0; i < w; i++)
 				for (s16 p_ = 0; p_ < 4; p_++)
 				{
 					u16 v = ps[4 * (w - 1 - i) + p_];
-					pd[4 * i + p_] = (u16)((rev8[v & 255] << 8) | rev8[v >> 8]);
+					if (pd[4 * i + p_] != (u16)((rev8[v & 255] << 8) | rev8[v >> 8]))
+						retourne_erreurs++;
 				}
+#endif
 	}
-	deja = img;
 	return buf;
 }
 static u8 ret_heros[2176], ret_ext[640];		// (le plus grand : heros 2 112 octets, deux variantes de couleur ; extension 512 ;
@@ -2271,9 +2334,19 @@ static void dessiner_objets(s16 b, s16 w0, s32 camera, const s16 *p0)
 		if (dg)									// (1 Mo : image retournee fabriquee au dessin)
 		{
 			const u8 *er = heros_retourne(OB_HEROS + dg + heros_img, OB_HEROS + heros_img, ret_heros, sizeof(ret_heros),
-				ret_heros_img);
+				ret_heros_img, ret_heros_z, zones_objet(ob_img + OB_ENTREE * (OB_HEROS + dg + heros_img), heros_y, heros_ligne0,
+				heros_haut));
 			if (er)
+			{
+#ifdef RETOURNE_VERIF
+				objet_zones = 0;
+#endif
 				objet_e(er, er, HEROS_X, heros_y, heros_ligne0, heros_haut, AP_H, flash && !mort);
+#ifdef RETOURNE_VERIF
+				if (objet_zones & ~ret_heros_z)
+					retourne_zones++;
+#endif
+			}
 		}
 		else
 #endif
@@ -2285,9 +2358,19 @@ static void dessiner_objets(s16 b, s16 w0, s32 camera, const s16 *p0)
 #ifdef PLAINE_1M
 			if (direction < 0)					// (1 Mo : extension retournee fabriquee au dessin)
 			{
-				const u8 *er = heros_retourne(OB_EXT + ext + OB_EXT_NB, OB_EXT + ext, ret_ext, sizeof(ret_ext), ret_ext_img);
+				const u8 *er = heros_retourne(OB_EXT + ext + OB_EXT_NB, OB_EXT + ext, ret_ext, sizeof(ret_ext), ret_ext_img,
+					ret_ext_z, zones_objet(ob_img + OB_ENTREE * (OB_EXT + ext + OB_EXT_NB), heros_y, heros_ligne0, heros_haut));
 				if (er)
+				{
+#ifdef RETOURNE_VERIF
+					objet_zones = 0;
+#endif
 					objet_e(er, er, HEROS_X - 16, heros_y, heros_ligne0, heros_haut, AP_H, flash != 0);
+#ifdef RETOURNE_VERIF
+					if (objet_zones & ~ret_ext_z)
+						retourne_zones++;
+#endif
+				}
 			}
 			else
 #endif
@@ -3713,6 +3796,10 @@ int AGT_EntryPoint()
 						t >= 230 && t < 260 ? J_FEU : 0;
 				}
 #endif
+#ifdef AUTOTEST_SAUT
+				if (ticks_jeu % AUTOTEST_SAUT < 2)	// (mesure : un saut toutes les AUTOTEST_SAUT ticks, en marchant)
+					j |= J_HAUT;
+#endif
 #else
 				j = cmd_tick();
 #ifdef MARCHE_AUTO
@@ -3833,6 +3920,10 @@ int AGT_EntryPoint()
 			c2 % 100);
 	}
 	printf("BENCH   (%ld images ou la fenetre avance)\r\n", (long)prof_nav);
+#endif
+#ifdef RETOURNE_VERIF
+	printf("BENCH retourne : %ld lignes de masque, %ld mots differents de la version C, %ld dessins avec une variante pas faite\r\n",
+		(long)retourne_essais, (long)retourne_erreurs, (long)retourne_zones);
 #endif
 #if ETALON_PLAINE
 	printf("BENCH etalon %ld VBL (74.9 sans interruption) : interruptions %ld %%\r\n", (long)etalon_vbl,

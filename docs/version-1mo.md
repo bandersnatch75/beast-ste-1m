@@ -567,3 +567,22 @@ Memoire libre au lancement (1 Mo, programme charge, `BEAST1MJ`) : TOS 1.62 765 3
   | chateau | 44,7 | 31,1 | 20,0 | 854,2 | 840,6 | 829,5 |
   | jetpack | 73,1 | 59,5 | 48,4 | 596,7 | 583,0 | 571,9 |
   | zone 10 | 147,0 | 133,4 | 122,3 | 702,6 | 689,0 | 677,8 |
+
+## Heros retourne : assembleur et variantes a la demande (2026-10-17)
+Remarque du proprietaire : dans la foret, le jeu est plus fluide quand le heros saute. Mesure (`PLAINEFG` : foret de
+gauche, a gauche de la camera 3100 a 400, profil par poste ; `PLAINEFS` : idem avec un saut toutes les 40 ticks,
+`-DAUTOTEST_SAUT=40` ; `PLAINEFD` : a droite de 400 a 3100) : poste "heros" 1,35 VBL par image a gauche, 0,59 avec
+les sauts, 0,33 a droite. En 1 Mo l'image retournee du heros est fabriquee au dessin (`heros_retourne`) a chaque
+changement d'image de l'animation ; en saut l'image ne change pas (deja faite). Le cout : le retournement en C (~2 Ko,
+deux variantes de couleurs).
+- boucles en assembleur (`src/retourne.s` : `retourner_masque`, `retourner_plans` ; octets lus a l'envers, table rev8) ;
+- plans d'une variante de couleurs retournes seulement quand une ligne de sa zone est dessinee (`zones_objet`, memes
+  calculs qu'objet_e ; `ret_heros_z`, `ret_ext_z`).
+Verification : `PLAINEFV` (`-DRETOURNE_VERIF` : chaque image comparee a la version C, et les zones dessinees par
+objet_e a celles retournees) : 13 780 lignes, 0 difference, 0 dessin avec une variante pas faite.
+| PLAINEFG (a gauche) | heros | image | images a 2 VBL (affichage) |
+|---|---|---|---|
+| C | 1,35 VBL | 2,96 VBL | 176 / 459 |
+| assembleur | 0,74 | 2,30 | 417 / 583 |
+| + variantes a la demande | 0,62 | 2,18 | 502 / 613 |
+| (a droite, PLAINEFD) | 0,33 | 2,05 | 618 / 653 |
