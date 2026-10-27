@@ -1,6 +1,6 @@
 //======================================================================================================================
 //	Logique de l'arbre-maison (zone 1), portee de beast-falcon (src/arbre.i, src/souterrain.i ; voir aussi
-//	docs/analyse-chargement.md de beast-falcon, "L'arbre-maison") : marche contre les murs, demi-tour, saut, echelles
+//	docs/analysis.md de beast-falcon, "The tree house") : marche contre les murs, demi-tour, saut, echelles
 //	(approche, montee, descente, fin de montee automatique, sortie), chute, points de passage (couleurs des bandes).
 //	Coups du heros, accroupi, coup recu, mort, coeur du compteur : ceux de la plaine (src/jeu.inl), dans l'ordre de
 //	l'arbre de beast-falcon. Creatures (cle, potion), systeme B, chenilles, guerriers, gouttes, boule du griffon (objet 1,

@@ -12,8 +12,8 @@ import numpy as np
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-from amiga_screen import line_palettes  # noqa: E402
-from planar import planar_to_indices  # noqa: E402
+from amiga_screen import line_palettes# noqa: E402
+from planar import planar_to_indices# noqa: E402
 
 ETAT = os.path.join(FALCON, "assets", "etat")
 BANDES = [0, 22, 63, 82, 91, 97, 170, 172, 175, 182, 189, 200]

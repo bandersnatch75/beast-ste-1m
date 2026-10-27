@@ -33,9 +33,9 @@ import numpy as np
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-from amiga_screen import line_palettes  # noqa: E402
-from planar import planar_to_indices  # noqa: E402
-from tiles import tile_indices  # noqa: E402
+from amiga_screen import line_palettes# noqa: E402
+from planar import planar_to_indices# noqa: E402
+from tiles import tile_indices# noqa: E402
 
 ETAT = os.path.join(FALCON, "assets", "etat")
 JEU = os.path.join(FALCON, "assets", "extracted", "jeu")
@@ -315,7 +315,7 @@ HEROS_IMAGES = 7                              # 0 debout, 1-6 course ; puis les 
 def heros_images():
     """Images du heros (0-6, puis 0-6 retournees) : [14][52][32] indices 0-15 (0 = transparent)."""
     sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-    import heros as h
+    import hero_img as h
     hmem = bytes(0x20000) + open(os.path.join(JEU, "385f0.bin"), "rb").read()
     im = [h.frame16(hmem, 0x20004 + i * 2 * h.FRAME) for i in range(HEROS_IMAGES)]
     return im + [np.fliplr(f) for f in im]
@@ -563,7 +563,7 @@ def reference(camera, png, remplir=0, feuilles=0, heros=None):
     _, (fond, pal_pp, carte, tuiles, pal, carte_r, rendus) = construire(0, remplir, feuilles)
     base = camera // 2
     jeu = open(os.path.join(FALCON, "assets", "extracted", "mem_jeu.bin"), "rb").read()
-    adr = ma.PP_DEPART
+    adr = ma.PP_START
     for b_, d_, _g in ma.PP_PASSAGES:
         if b_ <= base:
             adr = d_

@@ -1,6 +1,6 @@
 //======================================================================================================================
-//	Le niveau du jetpack (zones 8-9), porte de beast-falcon (src/jetpack.i ; analyse : docs/analyse-chargement.md de
-//	beast-falcon, "Niveau du jetpack : analyse") : moteur du chateau (a_chateau), comme l'original.
+//	Le niveau du jetpack (zones 8-9), porte de beast-falcon (src/jetpack.i ; analyse : docs/analysis.md de
+//	beast-falcon, "Jetpack level: analysis") : moteur du chateau (a_chateau), comme l'original.
 //	Entree : le heros touche le jetpack (zone 7, rangee $3e, base $22d9) : son $30e, fondu de la musique et des couleurs
 //	du chateau vers le noir ; le jeu complet charge alors JETPACK.BIN (carte de 672 colonnes, fond de la zone 8, a la
 //	place de CHATEAU.BIN : SORTIE_JETPACK puis ENTREE_JETPACK), puis fondu vers les couleurs de la zone 8, morceau 1.

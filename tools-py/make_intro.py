@@ -74,7 +74,7 @@ def source(nom):
     if nom == "tableau":
         im = Image.open(TABLEAU).convert("RGB").resize(TABLEAU_TAILLE, Image.LANCZOS)
         return centrer(np.array(im))
-    fichier = dict(fa.INTRO_IMAGES)[nom]
+    fichier = dict(fa.INTRO_IMAGES)[{"titre": "title"}.get(nom, nom)]  # (noms anglais de beast-falcon)
     d = open(os.path.join(fa.EXTRACTED, fichier), "rb").read()
     return centrer(amiga5(d, palettes_intro()[nom]))
 

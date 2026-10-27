@@ -2,7 +2,7 @@
 """Banque son (SONPLAIN.BIN, SONPUITS.BIN, SONCHAT.BIN, SONJET.BIN : image du lecteur de David Whittaker chargee en $500)
 -> version 1 Mo, echantillons a mi-frequence (docs/version-1mo.md, "Son de la plaine"). Les adresses de chaque banque
 (tables des instruments et des bruitages, table des boucles, ecart des bruitages) sont retrouvees dans le code du lecteur
-(comme beast-falcon make_assets.py son_banque) ; ci-dessous, celles de la plaine.
+(comme beast-falcon make_assets.py sound_banque) ; ci-dessous, celles de la plaine.
 
 Le STE mixe a 6258 Hz : rien au-dela de 3,1 kHz. Des echantillons de 12 516 Hz et plus (instruments a 19 900 Hz,
 bruitages a 19 900-23 700 Hz), on garde un octet sur deux, sans filtre : le mixeur du STE prend deja l'echantillon le

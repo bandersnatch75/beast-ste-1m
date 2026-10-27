@@ -12,7 +12,7 @@
   $3765a) ramene de 21 a 16 couleurs ; 16 mots de palette du STE puis 32000 octets (basse resolution) ;
 - TABL16.BIN : (1 Mo, version disquettes) le grand tableau de l'intro en 16 couleurs (au lieu de TABLEAU.PCS) : meme
   source que make_intro.py, 320 x 240 coupe a 200 lignes, sans tramage ; format du crane ;
-- CH<nom>.BIN : ecran de chargement (beast-falcon make_assets.py chargement, loc_2a74e de l'original) : voir
+- CH<nom>.BIN : ecran de chargement (beast-falcon make_assets.py loading, loc_2a74e de l'original) : voir
   chargement().
 
 Usage : make_ecrans.py <dossier de sortie>
@@ -52,7 +52,7 @@ GLYPHES = {
 
 
 def police():
-    p = dict(fa.POLICE_5X7)
+    p = dict(fa.FONT_5X7)
     p.update(GLYPHES)
     lignes = ["// genere par tools-py/make_ecrans.py - ne pas modifier",
               "// police 5 x 7 (menu de l'ecran de titre de beast-falcon) : caracteres 32-95, 7 rangees de 5 bits",
@@ -82,9 +82,9 @@ def planaire(idx):
 
 
 def crane():
-    d = open(os.path.join(fa.EXTRACTED, "jeu", fa.CRANE_FICHIER), "rb").read()
+    d = open(os.path.join(fa.EXTRACTED, "jeu", fa.SKULL_FILE), "rb").read()
     mem = open(os.path.join(fa.EXTRACTED, "mem_jeu.bin"), "rb").read()
-    pal = struct.unpack(">32H", mem[fa.CRANE_PALETTE:fa.CRANE_PALETTE + 64])
+    pal = struct.unpack(">32H", mem[fa.SKULL_PALETTE:fa.SKULL_PALETTE + 64])
     rgb = make_intro.amiga5(d, pal)
     q = Image.fromarray(rgb).quantize(16, method=Image.Quantize.MAXCOVERAGE, dither=Image.Dither.NONE)
     p = np.array(q.getpalette()[:48]).reshape(16, 3)
@@ -131,7 +131,7 @@ def felic():
     return struct.pack(">16H", *[ste12(c & 0xFFF) for c in pal]) + planaire(idx)
 
 
-# --- Ecran de chargement (beast-falcon make_assets.py chargement, docs/analyse-chargement.md) : image 224 x 117 en
+# --- Ecran de chargement (beast-falcon make_assets.py loading, docs/analysis.md) : image 224 x 117 en
 # basse resolution (x 48, y 20 : centree) et texte qui defile sous elle, en haute resolution sur l'Amiga (1 plan,
 # lignes 175-190, 2 px par VBL) : sur le STE en moyenne resolution (640 px, la ligne 175 change de resolution par
 # la liste d'affichage). Texte precalcule en une bande de 16 lignes (1 bit par pixel) : a la VBL t, les 576 pixels
@@ -140,11 +140,16 @@ def felic():
 # un calcul glouton (pixels x distance au carre) en gardant deux rouges pour l'oeil de la creature.
 CHARG_FUSIONS = {"marais": {0xF00: 0xA00, 0x700: 0x500, 0x321: 0x311, 0xB88: 0xA77}}
 CHARG_TEXTE_COUL = 0x754       # COLOR01 de la bande haute resolution ($28490)
-CHARG_ECRANS = {"MARAIS": "marais",   # fichier CH<nom>.BIN -> texte (fa.CHARG_TEXTES)
+CHARG_ECRANS = {"MARAIS": "marais",   # fichier CH<nom>.BIN -> texte (fa.LOAD_TXTS)
                 "PUITE": "puits_entree", "PUITC": "puits_cle", "PUITS": "puits_sortie",
                 "ARBRE": "arbre_entree", "ARBRS": "arbre_sortie",
                 "CHATE": "chateau_entree", "CHATT": "chateau_torche", "CHATS": "chateau_sortie",
                 "JETS": "jet_sortie"}
+# noms des textes dans beast-falcon (fa.LOAD_TXTS, en anglais depuis 2026-10-27)
+FALCON_TXT = {"marais": "marsh", "puits_entree": "well_entry", "puits_cle": "well_key", "puits_sortie": "well_exit",
+              "arbre_entree": "tree_entry", "arbre_sortie": "tree_exit", "chateau_entree": "castle_entry",
+              "chateau_torche": "castle_torch", "chateau_sortie": "castle_exit", "jet_sortie": "jet_exit"}
+FALCON_IMG = {"marsh": "marais", "well": "puits", "tree": "arbre", "castle": "chateau"}  # image -> nom ici
 
 
 def ste12(c):
@@ -156,8 +161,9 @@ def chargement(texte):
     """-> CH<nom>.BIN (mots) : 16 couleurs de l'image, couleur du texte, octets par ligne de la bande (B), derniere VBL
     de l'ecran ; image (117 lignes de 14 groupes : 4 plans entrelaces) ; bande du texte (16 lignes de B octets)."""
     import planar
-    _, img, dec = next(t for t in fa.CHARG_TEXTES if t[0] == texte)
-    f = open(os.path.join(fa.EXTRACTED, "jeu", fa.CHARG_IMAGES[img]), "rb").read()
+    _, fimg, dec = next(t for t in fa.LOAD_TXTS if t[0] == FALCON_TXT[texte])
+    img = FALCON_IMG[fimg]
+    f = open(os.path.join(fa.EXTRACTED, "jeu", fa.LOAD_IMAGES[fimg]), "rb").read()
     pal = list(struct.unpack(">32H", f[:64]))
     idx = planar.planar_to_indices(f[64:], 224, 117, 5)
     fus = CHARG_FUSIONS.get(img)
@@ -191,7 +197,7 @@ def chargement(texte):
     minus = np.unpackbits(np.frombuffer(police[:640], np.uint8)).reshape(16, 320)
     majus = np.unpackbits(np.frombuffer(police[640:], np.uint8)).reshape(16, 416)
     lettres, t = [], 0
-    for c in f[fa.CHARG_TXT_OFFSET + dec:]:
+    for c in f[fa.LOAD_TXT_OFFSET + dec:]:
         if c == 0xFF:
             break
         if c >= 0x40:
@@ -200,11 +206,11 @@ def chargement(texte):
             gl, duree = minus[:, c * 10:c * 10 + 10], 5
         lettres.append((t, gl))
         t += duree
-    fin = t + fa.CHARG_FIN_APRES
-    larg = (2 * fin + 2 + fa.CHARG_VISIBLE + 32 + 15) // 16 * 16
+    fin = t + fa.LOAD_END_AFTER
+    larg = (2 * fin + 2 + fa.LOAD_VISIBLE + 32 + 15) // 16 * 16
     bande = np.zeros((16, larg), np.uint8)
     for tp, gl in lettres:
-        x = fa.CHARG_POSE - fa.CHARG_VISIBLE0 + 2 * tp
+        x = fa.LOAD_PUT - fa.LOAD_VISIBLE0 + 2 * tp
         bande[:, x:x + gl.shape[1]] |= gl
     print(f"chargement {texte} : {len([c for c in coul if c])} couleurs, {len(lettres)} lettres, fin a la VBL {fin}")
     return (struct.pack(">16H", *[ste12(c) for c in coul]) + struct.pack(">3H", ste12(CHARG_TEXTE_COUL), larg // 8, fin)
@@ -257,10 +263,10 @@ ARBRE_COUL = 3                 # grand arbre de l'attract mode (beast-falcon ATT
 def logo():
     import amiga_screen as a_s
     from planar import planar_to_indices
-    mem = open(os.path.join(fa.ETAT, f"{fa.ATTRACT_ETAT}.bin"), "rb").read()
+    mem = open(os.path.join(fa.STATE, f"{fa.ATTRACT_STATE}.bin"), "rb").read()
     pals = a_s.line_palettes(mem, 0x27A58)
     titre = planar_to_indices(open(os.path.join(fa.EXTRACTED, "jeu", "385b0.bin"), "rb").read(),
-                              672, fa.ATTRACT_TITRE_H, 3)
+                              672, fa.ATTRACT_TITLE_H, 3)
     p2 = titre[:fa.ATTRACT_LOGO_H, 336:].copy()
     y0, x0, x1 = fa.ATTRACT_BY                      # "by" efface, sauf le trait du logo
     by = np.zeros(p2.shape, bool)
@@ -315,10 +321,10 @@ def logo():
 def ciel():
     """Lune du ciel (beast-falcon SPRITES_CIEL : derriere les nuages ; pas les dirigeables, trop couteux a redessiner)
     et gros dirigeable (essai, fixe) -> mot 2, puis pour chacun largeur, hauteur, x, y, puis un mot par pixel : $8000 | couleur $0RGB, ou 0."""
-    y0, y1, x0, x1 = fa.SPRITES_CIEL["lune"]
+    y0, y1, x0, x1 = fa.SPRITES_SKY["moon"]
     m, a = fa.sprite_crop("chip_v2", y0, y1, x0, x1)
-    objets = [(m, a, x0 + fa.CIEL_DECALAGE_X, y0)]
-    etat, y0, y1, x0, x1, numeros = fa.GROS_DIRIGEABLE     # (essai : gros dirigeable fixe, x choisi par le code)
+    objets = [(m, a, x0 + fa.SKY_SHIFT_X, y0)]
+    etat, y0, y1, x0, x1, numeros = fa.BIG_AIRSHIP     # (essai : gros dirigeable fixe, x choisi par le code)
     m, a = fa.sprite_crop(etat, y0, y1, x0, x1, numeros)
     objets.append((m, a, 0, y0))
     b = struct.pack(">H", len(objets))
@@ -332,7 +338,7 @@ def arbre():
     """Grand arbre de l'attract mode (sprites $33ae8, etat titre2 : beast-falcon ATTRACT_ARBRE, 128 x 105, 3
     couleurs) -> mots : groupes w, lignes, y, 3 couleurs du STE (places 9-11) ; puis l'objet (format de
     make_objets.py : lignes de w + 2 groupes, le premier vide) : masque, puis 4 plans."""
-    etat, y0, y1, x0, x1 = fa.ATTRACT_ARBRE
+    etat, y0, y1, x0, x1 = fa.ATTRACT_TREE
     mots, alpha = fa.sprite_crop(etat, y0, y1, x0, x1, cop=0x27A58)
     coul = sorted({int(c) for c in mots[alpha]}, key=lambda c: -int((mots[alpha] == c).sum()))
     assert len(coul) <= ARBRE_COUL, f"arbre : {len(coul)} couleurs"

@@ -5,7 +5,7 @@ Souterrains = arbre-maison (zone 1), souterrain du puits (zones 2-3) et le puits
 `src/souterrain.i`, `src/arbre.i`, `src/puits.i`, `src/chateau.i` (un seul moteur). Etat sur STE :
 entree du puits provisoire (ecrans de chargement puis retour), on saute encore l'arbre et le chateau.
 
-## Ce que fait l'original (docs/analyse-chargement.md de beast-falcon)
+## Ce que fait l'original (docs/analysis.md de beast-falcon)
 - **Premier plan** (playfield 1) : carte de 91 colonnes x 59 rangees de tuiles 32x25 en 3 plans
   (7 couleurs + transparent), 256 tuiles (192 pour le puits). Defilement horizontal de 2 px par pas,
   vertical sur les echelles (1 ligne par tick, une rangee en 25 ticks).

@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.join(FALCON, "tools-py"))
 import make_assets as ma  # noqa: E402
 import make_objets as mo  # noqa: E402
 import planar  # noqa: E402
-import heros as h  # noqa: E402
+import hero_img as h  # noqa: E402
 
 FIXES = [0x654, 0x544, 0x433, 0x322, 0x767, 0xA00, 0xDDD, 0x348]
 FIXES2 = [0x544, 0x433, 0x322, 0x767, 0xA00, 0x348]      # sans 654 ni ddd
@@ -40,9 +40,9 @@ def image_creature(m, f, etape=0):
     img, _, _, _, hh = struct.unpack(">LbbbB", e[:8])
     if f[0x24] == 1:
         ind = mo.sprite2(m, img, hh) | (mo.sprite2(m, img + 4 * hh + 8, hh) << 2)
-        pal = list(ma.HEROS_PAL)
+        pal = list(ma.HERO_PAL)
         pal[13:16] = list(coul[:3])
-        pal[9:12] = [c or ma.HEROS_PAL[9 + k] for k, c in enumerate(coul[3:])]
+        pal[9:12] = [c or ma.HERO_PAL[9 + k] for k, c in enumerate(coul[3:])]
     else:
         ind = np.hstack([mo.sprite2(m, img, hh), mo.sprite2(m, img + 4 * hh + 8, hh)])
         pal = [0] + list(coul[:3])
@@ -83,7 +83,7 @@ def main():
             for yy in range(52):
                 for xx in range(32):
                     if fr[yy, xx]:
-                        img[4 + yy, 10 + 50 * k + xx] = proche(dispo, ma.HEROS_PAL[fr[yy, xx]])
+                        img[4 + yy, 10 + 50 * k + xx] = proche(dispo, ma.HERO_PAL[fr[yy, xx]])
         lignes.append(img)
     out = np.concatenate([np.concatenate([l, np.full((2, l.shape[1]), 0xF0F)]) for l in lignes])
     rgb8 = np.stack([(out >> 8) & 15, (out >> 4) & 15, out & 15], -1).astype(np.uint8) * 17

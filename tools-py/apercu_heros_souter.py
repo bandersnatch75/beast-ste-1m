@@ -11,7 +11,7 @@ from PIL import Image
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-import heros as h  # noqa: E402
+import hero_img as h  # noqa: E402
 import make_assets as ma  # noqa: E402
 import planar  # noqa: E402
 
@@ -46,10 +46,10 @@ def main():
                 for x in range(32):
                     v = f[y, x]
                     if v and y + 4 < img.shape[0]:
-                        c = ma.HEROS_PAL[v]
+                        c = ma.HERO_PAL[v]
                         img[y + 4, 40 * k + 4 + x] = proche(dispo, c) if dispo else c
         lignes.append(img)
-        print(nom, ":", {f"{c:03x}": f"{proche(dispo, c):03x}" for c in sorted(set(ma.HEROS_PAL[1:13]))} if dispo else "")
+        print(nom, ":", {f"{c:03x}": f"{proche(dispo, c):03x}" for c in sorted(set(ma.HERO_PAL[1:13]))} if dispo else "")
     img = np.concatenate([np.concatenate([l, np.full((2, l.shape[1]), 0xF0F)]) for l in lignes])
     rgb8 = np.stack([(img >> 8) & 15, (img >> 4) & 15, img & 15], -1).astype(np.uint8) * 17
     Image.fromarray(rgb8).resize((img.shape[1] * 3, img.shape[0] * 3), Image.NEAREST).save(sys.argv[1])

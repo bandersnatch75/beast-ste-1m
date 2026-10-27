@@ -38,7 +38,7 @@ musique ; difficulte Normal / Easy / Story (+0 / +10 / +30 d'energie) ; touche D
   l'apparition du gobelin (base `$727`) ou a `$1342`, morceau 3 en repassant `$6af` vers la gauche (`loc_36e0e` :
   `jmp $500`) ; manquait aux deux portages. Porte (`zones_logique` : `pf_musique` / `morceau`).
 - **Jingle de mort et morceau 2 apres l'hydre et le boss de la zone 9** (signale par le proprietaire ; inventaire de
-  tous les changements de musique de l'original, beast-falcon docs/analyse-chargement.md) : morceau 0 de la banque en
+  tous les changements de musique de l'original, beast-falcon docs/analysis.md) : morceau 0 de la banque en
   cours dans l'ecran de jeu a la fin de l'animation de mort, 175 VBL (`ecran_fin`, `FIN_JINGLE` ; souterrains : avant
   la sortie du module, souter.cpp) ; morceau 2 a la fin de l'explosion (`hydre_fin`, `jet_boss_fin`). Manquaient aux
   deux portages.

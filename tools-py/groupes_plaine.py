@@ -12,7 +12,7 @@ import numpy as np
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-from tiles import TILE_W, tile_indices  # noqa: E402
+from tiles import TILE_W, tile_indices# noqa: E402
 
 JEU = os.path.join(FALCON, "assets", "extracted", "jeu")
 RANGEES = 7

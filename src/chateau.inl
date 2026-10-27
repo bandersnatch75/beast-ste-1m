@@ -1,6 +1,6 @@
 //======================================================================================================================
-//	Le chateau (zones 5-7), porte de beast-falcon (src/chateau.i ; analyse : docs/analyse-chargement.md de beast-falcon,
-//	"Le chateau") : il tourne dans le moteur des souterrains (a_chateau), comme dans l'original. Donnees : CHATEAU.BIN
+//	Le chateau (zones 5-7), porte de beast-falcon (src/castle.i ; analyse : docs/analysis.md de beast-falcon,
+//	"The castle") : il tourne dans le moteur des souterrains (a_chateau), comme dans l'original. Donnees : CHATEAU.BIN
 //	(make_souter.py --chateau : sa carte et ses tuiles dans le jeu 0 du rendu, ses jeux de couleurs dans APAL).
 //	Arrivee, zones 5-7 (passages), murs, haut sans effet, porte de sortie, couleurs : points de passage (avec la torche)
 //	ou obscurite (sans : docs/chateau-ste.md), musique (banque SONCHAT, morceaux 1-3). Pas encore : creatures,

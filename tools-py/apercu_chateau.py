@@ -14,7 +14,7 @@ import make_souter as ms  # noqa: E402
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-import heros as h  # noqa: E402
+import hero_img as h  # noqa: E402
 import make_assets as ma  # noqa: E402
 
 CAMERA, Y0 = 1000, 520
@@ -41,13 +41,13 @@ def scene(places=None):
     """Image 320x200 $0RGB : places None = couleurs de l'original."""
     carte, tuiles = ms.tuiles_chateau()
     mem = open(os.path.join(ms.mp.ETAT, ms.CH_PAL_ETAT + ".bin"), "rb").read()
-    pp = [0] + ms.palette_pp(mem, ma.CHATEAU_PALETTES[0])
+    pp = [0] + ms.palette_pp(mem, ma.CASTLE_PALETTES[0])
     import planar
     f = planar.planar_to_indices(open(os.path.join(ms.mp.JEU, "38678.bin"), "rb").read(), 320, ms.FH, 3)
     fc = np.array(ms.CH_FOND_COUL)[f]
     amem = bytes(0x20000) + open(os.path.join(ma.EXTRACTED, "jeu", "386d0.bin"), "rb").read()
-    pal_h = list(ma.HEROS_PAL)
-    pal_h[9:12] = ma.ARME3_COUL
+    pal_h = list(ma.HERO_PAL)
+    pal_h[9:12] = ma.WEAPON3_COL
     hc = np.array(pal_h)[np.fliplr(h.frame16(amem, 0x20004))]   # (fichier tourne vers la gauche)
     hc[np.fliplr(h.frame16(amem, 0x20004)) == 0] = -1
     conv = (lambda c: c) if places is None else (lambda c: ([0] + [0] * 8 + places[1:])[proche(places, c)]

@@ -135,7 +135,7 @@ PhotoChrome : `src/pcs.s` ; donnees : `tools-py/make_intro.py` (+ `make_pcs.py`)
   l'autre mode s'affichait une fois avec les mauvaises couleurs au changement.
 
 ## Ecran de chargement (avant la partie)
-- Original (`loc_2a74e`-`$2aa16`, beast-falcon `docs/analyse-chargement.md`) : image du marais 224 x 117 en 32 couleurs,
+- Original (`loc_2a74e`-`$2aa16`, beast-falcon `docs/analysis.md`) : image du marais 224 x 117 en 32 couleurs,
   et sous elle le texte ("As the mist clears...") en **haute resolution** (lignes 175-190, 1 plan, couleur `$754`), qui
   recule de 2 px par VBL ; l'original charge la plaine pendant ce temps (sur le STE elle est deja en memoire : ecran de
   titre).
@@ -159,7 +159,7 @@ PhotoChrome : `src/pcs.s` ; donnees : `tools-py/make_intro.py` (+ `make_pcs.py`)
   avec leurs niveaux.
 
 ## Entree du puits (provisoire)
-- Original (`sub_2dccc`, `loc_28b5a`, beast-falcon `docs/analyse-chargement.md` "Entrees" et "Le puits") : haut devant le
+- Original (`sub_2dccc`, `loc_28b5a`, beast-falcon `docs/analysis.md` "Entrances" et "The well") : haut devant le
   puits du depart (bases `$68e`-`$6a3`) : au lieu du saut, le heros se tourne (image 3/4) pendant 5 ticks, puis de face ;
   une derniere image, puis fondu de la musique et ecran de chargement du puits ("Peering over the edge...", fichier
   `$38650`).

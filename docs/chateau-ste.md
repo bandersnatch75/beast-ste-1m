@@ -1,7 +1,7 @@
 # Le chateau sur STE (zones 5-7)
 
 Reference : beast-falcon `src/chateau.i` (moteur des souterrains, `a_chateau`, comme l'original : meme copperlist,
-meme format de carte), `docs/analyse-chargement.md` ("Le chateau"). Apres : le jetpack (zones 8-9, `jetpack.i`), puis
+meme format de carte), `docs/analysis.md` ("The castle"). Apres : le jetpack (zones 8-9, `jetpack.i`), puis
 la plaine finale (zone 10, `finale.i`).
 
 ## Plan

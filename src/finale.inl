@@ -1,5 +1,5 @@
 // finale.inl - la zone 10 de l'original : la plaine finale (loc_29020 ; beast-falcon src/finale.i, analyse :
-// beast-falcon docs/analyse-chargement.md, "Zone 10 : la plaine finale"). Elle tourne dans le moteur de la plaine, comme
+// beast-falcon docs/analysis.md, "Zone 10: the final plain"). Elle tourne dans le moteur de la plaine, comme
 // dans l'original. Inclus par jeu.inl.
 // Entree : apres la porte de la zone 9 (SO_SORTIE_FIN des souterrains) : ecran de chargement ("The castle door slams
 // shut behind you..."), la plaine relue avec OBJFIN.BIN a la place de OBJETS.BIN (memes objets dans la palette de la

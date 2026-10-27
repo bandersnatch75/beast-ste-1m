@@ -1,7 +1,7 @@
 # Ennemis et combat de la plaine (STE)
 
 Portage de la logique de beast-falcon (`src/beast.s`, relevee dans l'original : voir
-`~/Projets/beast-falcon/docs/analyse-chargement.md`, sections "Energie, coups, mort" a "Creatures en
+`~/Projets/beast-falcon/docs/analysis.md`, sections "Energy, hits, death" a "Creatures in
 sprites 6-7") : heros (demi-tour, saut, accroupi, coup de poing debout et accroupi, coup de pied
 saute, coups recus, flash, clignotement, mort), energie, ennemis du systeme B (gobelin, boules,
 tentacules, yeux), obstacles du systeme A (cairns, statue, debris, bonus), creatures (rocher,

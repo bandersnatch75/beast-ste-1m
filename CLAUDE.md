@@ -117,8 +117,8 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
 - **Ecarts d'utilisation avec le Falcon** (ecrans, touches, commandes) : `docs/ecarts-falcon.md`, a completer a
   chaque ecart nouveau ; on alignera les deux versions plus tard (certains comportements du STE sont a porter sur le
   Falcon : Echap sur l'ecran de chargement, ecran du materiel).
-- Analyse de l'original : `~/Projets/beast-falcon/docs/analyse-chargement.md` (formats, routines,
-  cartes memoire, valeurs du jeu) et les autres `docs/` (son, prototype-plaine...).
+- Analyse de l'original : `~/Projets/beast-falcon/docs/analysis.md` (formats, routines,
+  cartes memoire, valeurs du jeu) et les autres `docs/` (sound, plain-prototype...).
 - Donnees extraites : `~/Projets/beast-falcon/assets/extracted/` ; outils Python
   `~/Projets/beast-falcon/tools-py/` (extraction, planar, etat, son...), venv `tools/venv`.
 - Original dans FS-UAE : `~/Projets/beast-falcon/scripts/amiga.sh`.

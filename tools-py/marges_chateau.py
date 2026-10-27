@@ -25,7 +25,7 @@ BASE0 = 0x2000 - X0 // 2
 
 def jeux():
     mem = open(os.path.join(ms.mp.ETAT, ms.CH_PAL_ETAT + ".bin"), "rb").read()
-    return [ms.palette_pp(mem, a) for a in ma.CHATEAU_PALETTES]
+    return [ms.palette_pp(mem, a) for a in ma.CASTLE_PALETTES]
 
 
 def points():

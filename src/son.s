@@ -46,7 +46,7 @@ VX_PER		=	24		; periode du dernier pas calcule, et ce pas (fraction en haut)
 VX_PAS		=	26
 VX_TAILLE	=	30
 
-; corrections (make_assets.py son de beast-falcon)
+; corrections (make_assets.py sound de beast-falcon)
 SONP_ABS	=	1
 SONP_ABS_BR	=	2
 SONP_DMA_D1	=	3

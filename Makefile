@@ -152,12 +152,12 @@ $(HD)/BEAST1M.D1 $(HD)/BEAST1M.D2 $(HD)/BEAST1M.D3:
 $(HD)/%.PCS: build/data/%.PCS tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py brut $< $@
 
-# musiques de l'intro et de la fin de partie (banques de beast-falcon, make_assets.py son)
-$(HD)/SONINTRO.COR: $(FALCON_DATA)/son_intro_patch.bin
+# musiques de l'intro et de la fin de partie (banques de beast-falcon, make_assets.py sound)
+$(HD)/SONINTRO.COR: $(FALCON_DATA)/sound_intro_patch.bin
 	cp $< $@
-$(HD)/SONFIN.BIN: $(FALCON_DATA)/son_fin.bin
+$(HD)/SONFIN.BIN: $(FALCON_DATA)/sound_end.bin
 	cp $< $@
-$(HD)/SONFIN.COR: $(FALCON_DATA)/son_fin_patch.bin
+$(HD)/SONFIN.COR: $(FALCON_DATA)/sound_end_patch.bin
 	cp $< $@
 
 # banc de mesure des primitives de composition (docs/plaine-ste.md)
@@ -279,7 +279,7 @@ build/data/OBJETS.BIN build/data/objets.h: tools-py/make_objets.py tools-py/make
 build/data/OBJFIN.BIN build/data/finale.h: tools-py/make_objets.py tools-py/make_plaine.py
 	$(PY) tools-py/make_objets.py --finale build/data
 
-# essai du son (docs/son-ste.md) ; banque son de la plaine : faite par beast-falcon (make_assets.py son)
+# essai du son (docs/son-ste.md) ; banque son de la plaine : faite par beast-falcon (make_assets.py sound)
 $(HD)/SONTEST.PRG: $(BUILD_DIR)/src/sontest.prg
 	cp $< $@
 
@@ -295,34 +295,34 @@ $(HD)/SONTEST%.PRG: $(BUILD_DIR)/src/var/SONTEST%.prg
 $(HD)/SONPL1M.BIN: $(HD)/SONPLAIN.BIN tools-py/son_demi.py build/lzm
 	$(PY) tools-py/son_demi.py $< build/data/SONPL1M.BIN
 	build/lzm build/data/SONPL1M.BIN $@ >/dev/null	# (disquette 1 : compresse, ~3 Ko de moins ; lire_fichier)
-$(HD)/SONPU1M.BIN: $(FALCON_DATA)/son_puits.bin tools-py/son_demi.py
+$(HD)/SONPU1M.BIN: $(FALCON_DATA)/sound_well.bin tools-py/son_demi.py
 	$(PY) tools-py/son_demi.py $< $@
-$(HD)/SONCH1M.BIN: $(FALCON_DATA)/son_chateau.bin tools-py/son_demi.py
+$(HD)/SONCH1M.BIN: $(FALCON_DATA)/sound_castle.bin tools-py/son_demi.py
 	$(PY) tools-py/son_demi.py $< $@
-$(HD)/SONJE1M.BIN: $(FALCON_DATA)/son_jetpack.bin tools-py/son_demi.py
+$(HD)/SONJE1M.BIN: $(FALCON_DATA)/sound_jetpack.bin tools-py/son_demi.py
 	$(PY) tools-py/son_demi.py $< $@
-$(HD)/SONIN1M.BIN: $(FALCON_DATA)/son_intro.bin tools-py/son_demi.py build/lzm
+$(HD)/SONIN1M.BIN: $(FALCON_DATA)/sound_intro.bin tools-py/son_demi.py build/lzm
 	$(PY) tools-py/son_demi.py $< build/data/SONIN1M.BIN
 	build/lzm build/data/SONIN1M.BIN $@ >/dev/null	# (disquette 1 : compresse, ~3 Ko de moins ; lire_fichier)
-$(HD)/SONPLAIN.BIN: $(FALCON_DATA)/son_plaine.bin
+$(HD)/SONPLAIN.BIN: $(FALCON_DATA)/sound_plain.bin
 	cp $< $@
 
 # banque son des souterrains (beast-falcon : son_puits, morceaux 1-4)
 
-$(HD)/SONPUITS.COR: $(FALCON_DATA)/son_puits_patch.bin
+$(HD)/SONPUITS.COR: $(FALCON_DATA)/sound_well_patch.bin
 	cp $< $@
 
 # banque son du chateau (beast-falcon : son_chateau, fichier $38698 : morceaux 1-3)
 
-$(HD)/SONCHAT.COR: $(FALCON_DATA)/son_chateau_patch.bin
+$(HD)/SONCHAT.COR: $(FALCON_DATA)/sound_castle_patch.bin
 	cp $< $@
 
 # banque son du jetpack (beast-falcon : son_jetpack, fichier $386f8)
 
-$(HD)/SONJET.COR: $(FALCON_DATA)/son_jetpack_patch.bin
+$(HD)/SONJET.COR: $(FALCON_DATA)/sound_jetpack_patch.bin
 	cp $< $@
 
-$(HD)/SONPLAIN.COR: $(FALCON_DATA)/son_plaine_patch.bin
+$(HD)/SONPLAIN.COR: $(FALCON_DATA)/sound_plain_patch.bin
 	cp $< $@
 
 # sources assembleur du projet (RMAC) ; AGT n'a de regle que pour les siennes

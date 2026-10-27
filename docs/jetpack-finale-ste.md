@@ -1,7 +1,7 @@
 # Le jetpack (zones 8-9), la plaine finale (zone 10) et la fin du jeu, sur STE
 
-Reference : beast-falcon `src/jetpack.i`, `src/finale.i` ; analyse : beast-falcon `docs/analyse-chargement.md`
-("Niveau du jetpack : analyse", "Zone 10 : la plaine finale"). Comme l'original : le jetpack tourne dans le moteur du
+Reference : beast-falcon `src/jetpack.i`, `src/final.i` ; analyse : beast-falcon `docs/analysis.md`
+("Jetpack level: analysis", "Zone 10: the final plain"). Comme l'original : le jetpack tourne dans le moteur du
 chateau (donc des souterrains), la zone 10 dans celui de la plaine.
 
 ## Jetpack (zones 8-9) : `src/jetpack.inl`, `JETPACK.BIN`

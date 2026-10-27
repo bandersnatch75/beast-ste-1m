@@ -239,7 +239,7 @@ figees de la marche dans la foret (temporaires, avant / apres), 9 paires S/R, `P
 Sur 1 Mo : il manque **~108 Ko** (libre apres les preparations 11 Ko, tampons 120 Ko).
 
 ## Son de la plaine (SONPLAIN.BIN, 124 Ko) : etude (2026-10-17)
-Image `$500`-`$1e988` du lecteur de David Whittaker (beast-falcon `make_assets.py son`) :
+Image `$500`-`$1e988` du lecteur de David Whittaker (beast-falcon `make_assets.py sound`) :
 | partie | octets |
 |---|---|
 | code du lecteur, variables, tables (`$500`-`$1d6c`) | 6 252 |

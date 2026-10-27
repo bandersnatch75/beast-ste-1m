@@ -3,7 +3,7 @@
 ## Principe (repris de beast-falcon, docs/son.md)
 - Le **lecteur de David Whittaker** de l'original (code 68000 : musique, sequences, echantillons)
   tourne tel quel sur le 68000 du STE. Banque de la plaine : `son_plaine.bin` (124 Ko) et ses 32
-  corrections `son_plaine_patch.bin`, faites par beast-falcon (`make_assets.py son`), copiees en
+  corrections `sound_plain_patch.bin`, faites par beast-falcon (`make_assets.py sound`), copiees en
   `SONPLAIN.BIN` / `SONPLAIN.COR`.
 - Corrections (`son_corriger`, `src/son.s`) : acces a Paula (`$dff0xx`) -> fausse Paula en memoire
   (`son_paula`), `$bfe001` -> octet factice, DMACON -> `son_dma_*` (une voix part de l'adresse et

@@ -37,7 +37,7 @@ import numpy as np
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
 sys.path.insert(0, os.path.dirname(__file__))
-import heros as h  # noqa: E402
+import hero_img as h  # noqa: E402
 import make_assets as ma  # noqa: E402
 import make_plaine as mp  # noqa: E402
 
@@ -169,11 +169,11 @@ HEROS_RANGS = {"SAUT": 7, "TROIS_QUARTS": 8, "FACE": 9, "MORT": 10, "POING_A": 1
 def heros(imgs, cst):
     hmem = bytes(0x20000) + open(os.path.join(JEU, "385f0.bin"), "rb").read()
     frames = [h.frame16(hmem, 0x20004 + i * 2 * h.FRAME) for i in HEROS_IMAGES]
-    gris = [ma.HEROS_MORT.get(c, c) for c in ma.HEROS_PAL]
+    gris = [ma.HERO_DEATH.get(c, c) for c in ma.HERO_PAL]
     r0 = None
     for sens in (False, True):
         for i, f in zip(HEROS_IMAGES, frames):
-            r = imgs.ajouter_pal(np.fliplr(f) if sens else f, gris if i in HEROS_MORTS else ma.HEROS_PAL,
+            r = imgs.ajouter_pal(np.fliplr(f) if sens else f, gris if i in HEROS_MORTS else ma.HERO_PAL,
                                  ZONES_HEROS)
             r0 = r if r0 is None else r0
     cst["OB_HEROS"] = r0
@@ -182,11 +182,11 @@ def heros(imgs, cst):
         cst[f"HEROS_{k}"] = v
     # extensions (le poing qui depasse du corps : 3e paire de sprites, 16 px)
     exts = []
-    for i in sorted(ma.HEROS8_EXTENSIONS):
-        adr = ma.HEROS8_EXTENSIONS[i]
+    for i in sorted(ma.HERO8_EXTENSIONS):
+        adr = ma.HERO8_EXTENSIONS[i]
         e = np.zeros((h.H, 16), np.uint8)
         for k in range(2):
-            raw = np.frombuffer(hmem[adr + 4 + k * h.BANDE:adr + 4 + k * h.BANDE + h.H * 4], ">u2")
+            raw = np.frombuffer(hmem[adr + 4 + k * h.BAND:adr + 4 + k * h.BAND + h.H * 4], ">u2")
             raw = raw.reshape(h.H, 2).astype(np.int64)
             bits = (raw[:, :, None] >> np.arange(15, -1, -1)) & 1
             e |= ((bits[:, 0] | (bits[:, 1] << 1)) << (2 * k)).astype(np.uint8)
@@ -194,7 +194,7 @@ def heros(imgs, cst):
     r0 = None
     for sens in (False, True):
         for i, e in exts:
-            r = imgs.ajouter_pal(np.fliplr(e) if sens else e, ma.HEROS_PAL, ZONES_HEROS)
+            r = imgs.ajouter_pal(np.fliplr(e) if sens else e, ma.HERO_PAL, ZONES_HEROS)
             r0 = r if r0 is None else r0
     cst["OB_EXT"] = r0
     cst["OB_EXT_NB"] = len(exts)
@@ -245,12 +245,12 @@ def hud(imgs, cst):
     cst["OB_CHIFFRES"] = chiffre(bits(0x594F0, 14))
     for u in range(1, 10):
         chiffre(bits(0x594F0 + u * 0x40, 14))
-    cst["OB_COEUR"] = image(bits(ma.HUD_COEUR, 15) | (bits(ma.HUD_COEUR + 0x44, 15) << 2), 0)
-    for k in range(1, ma.HUD_COEUR_IMAGES):
-        a2 = ma.HUD_COEUR + k * 0x88
+    cst["OB_COEUR"] = image(bits(ma.HUD_HEART, 15) | (bits(ma.HUD_HEART + 0x44, 15) << 2), 0)
+    for k in range(1, ma.HUD_HEART_IMAGES):
+        a2 = ma.HUD_HEART + k * 0x88
         image(bits(a2, 15) | (bits(a2 + 0x44, 15) << 2), 0)
-    cst["OB_COEUR_NB"] = ma.HUD_COEUR_IMAGES
-    cst["HUD_DIZ_X"], cst["HUD_UNI_X"], cst["HUD_COEUR_X"] = ma.HUD_DIZ_X, ma.HUD_UNI_X, ma.HUD_COEUR_X
+    cst["OB_COEUR_NB"] = ma.HUD_HEART_IMAGES
+    cst["HUD_DIZ_X"], cst["HUD_UNI_X"], cst["HUD_COEUR_X"] = ma.HUD_TENS_X, ma.HUD_UNITS_X, ma.HUD_HEART_X
     cst["HUD_CHIFFRES_Y"] = 1
     # bandeau fixe (plaine.cpp, BANDEAU) : sa palette (places 1-8 ; 9-15 : celles des arbres, ecrites
     # par la ligne 0) et le compteur dans ces couleurs : fond du cadran, contour, aiguille (les 2 bleus
@@ -270,14 +270,14 @@ def hud(imgs, cst):
                 if ind[y, x]:
                     mots[y, x] = pal5[y][16 + ind[y, x]]
         return imgs.ajouter_couleurs(mots, ind > 0, places_b)
-    cst["OB_BCOEUR"] = image_b(bits(ma.HUD_COEUR, 15) | (bits(ma.HUD_COEUR + 0x44, 15) << 2))
-    for k in range(1, ma.HUD_COEUR_IMAGES):
-        a2 = ma.HUD_COEUR + k * 0x88
+    cst["OB_BCOEUR"] = image_b(bits(ma.HUD_HEART, 15) | (bits(ma.HUD_HEART + 0x44, 15) << 2))
+    for k in range(1, ma.HUD_HEART_IMAGES):
+        a2 = ma.HUD_HEART + k * 0x88
         image_b(bits(a2, 15) | (bits(a2 + 0x44, 15) << 2))
     # icone de la torche (zone 4, $3c328 recopiee dans les sprites 6-7 de l'affichage : lignes 1-14, x 280,
     # couleurs 16-31 du haut de l'ecran), dans les couleurs du bandeau
-    z4 = open(os.path.join(ETAT, f"{ma.ZONE4_ETAT}.bin"), "rb").read()
-    w_ = np.frombuffer(z4[ma.HUD_TORCHE:ma.HUD_TORCHE + 112], ">u2").reshape(2, 14, 2).astype(int)
+    z4 = open(os.path.join(ETAT, f"{ma.ZONE4_STATE}.bin"), "rb").read()
+    w_ = np.frombuffer(z4[ma.HUD_TORCH:ma.HUD_TORCH + 112], ">u2").reshape(2, 14, 2).astype(int)
     b_ = (w_[..., None] >> np.arange(15, -1, -1)) & 1
     ind = (b_[0, :, 0] | (b_[0, :, 1] << 1)) | ((b_[1, :, 0] | (b_[1, :, 1] << 1)) << 2)
     mots = np.zeros(ind.shape, np.int32)
@@ -286,7 +286,7 @@ def hud(imgs, cst):
             if ind[y, x]:
                 mots[y, x] = pal5[1 + y][16 + ind[y, x]]
     cst["OB_BTORCHE"] = imgs.ajouter_couleurs(mots, ind > 0, places_b)
-    cst["HUD_TORCHE_X"], cst["HUD_TORCHE_Y"] = ma.HUD_TORCHE_X, 1
+    cst["HUD_TORCHE_X"], cst["HUD_TORCHE_Y"] = ma.HUD_TORCH_X, 1
     cst["BANDEAU_PAL"] = "{ " + ", ".join(f"0x{mp.ste(c):03x}" for c in BANDEAU_PAL[1:]) + " }"
     cst["BANDEAU_DEGRADE"] = "{ " + ", ".join(f"0x{mp.ste(c):03x}" for c in BANDEAU_DEGRADE) + " }"
     cst["BANDEAU_FOND"] = BANDEAU_FOND
@@ -304,14 +304,14 @@ def welcome(imgs, cst):
     cst["OB_WELCOME"] = imgs.ajouter_couleurs(mots, alpha, places)
     cst["WELCOME_X"], cst["WELCOME_Y"] = ma.WELCOME_X if hasattr(ma, "WELCOME_X") else x0 + 16, y0
     # "IT OPENS" (porte de l'arbre-maison, etat maison1) : meme place, memes couleurs
-    mots, alpha = ma.sprite_crop(*ma.OUVRE)
+    mots, alpha = ma.sprite_crop(*ma.OPENS)
     cst["OB_OUVRE"] = imgs.ajouter_couleurs(mots, alpha, places)
     # porte ouverte de l'arbre-maison (sub_2dd8e : $3aea0, 32x46, 3 plans du premier plan) : couleurs f du premier
     # plan -> places 8 + f (qui suivent sa palette du moment)
     import planar
     m1 = open(os.path.join(ETAT, "maison1.bin"), "rb").read()
-    porte = planar.planar_to_indices(m1[ma.PORTE_ADR:ma.PORTE_ADR + 3 * ma.PORTE_H * ma.PORTE_L // 8],
-                                     ma.PORTE_L, ma.PORTE_H, 3)
+    porte = planar.planar_to_indices(m1[ma.DOOR_ADR:ma.DOOR_ADR + 3 * ma.DOOR_H * ma.DOOR_L // 8],
+                                     ma.DOOR_L, ma.DOOR_H, 3)
     cst["OB_PORTE"] = imgs.ajouter_indices([np.where(porte > 0, porte + 8, 0).astype(np.uint8)], porte > 0)
 
 
@@ -340,23 +340,23 @@ def ennemis(imgs, cst):
     ma.eb_images_bin = images_ste
     try:
         etat7 = open(os.path.join(ETAT, "etat7.bin"), "rb").read()
-        z4 = open(os.path.join(ETAT, f"{ma.ZONE4_ETAT}.bin"), "rb").read()
+        z4 = open(os.path.join(ETAT, f"{ma.ZONE4_STATE}.bin"), "rb").read()
         # zone 0, puis zone 4 (fin de la plaine : $3916e, 6 groupes ; pas de systeme A)
         if FIN:                          # zone 10 (etat pf1 : $38f14, 7 groupes ; systeme A $3aea0, 4 : pierres tombales)
-            pf = open(os.path.join(ETAT, ma.PF_ETAT + ".bin"), "rb").read()
-            enb, ecst = ma.enb_bin([(10, ma.eb_groupes(pf, ma.PF_ENB, ma.PF_ENB_NB))], {10: pf}, ma.PF_ENA,
+            pf = open(os.path.join(ETAT, ma.PF_STATE + ".bin"), "rb").read()
+            enb, ecst = ma.enb_bin([(10, ma.eb_groups(pf, ma.PF_ENB, ma.PF_ENB_NB))], {10: pf}, ma.PF_ENA,
                                    ma.PF_ENA_NB, None)
         else:
-            groupes = ma.eb_groupes(etat7, ma.ENNEMIS_B_TABLE, ma.ENNEMIS_B_NB)
-            groupes4 = ma.eb_groupes(z4, ma.ENNEMIS_B_Z4, ma.ENNEMIS_B_Z4_NB)
-            enb, ecst = ma.enb_bin([(0, [groupes[g] for g in ma.ENNEMIS_B_PORTES]), (4, groupes4)],
-                                   {0: etat7, 4: z4}, ma.ENNEMIS_A_TABLE, ma.ENNEMIS_A_NB, (0, ma.GOBELIN_SCRIPT))
+            groupes = ma.eb_groups(etat7, ma.ENEMIES_B_TABLE, ma.ENEMIES_B_NB)
+            groupes4 = ma.eb_groups(z4, ma.ENEMIES_B_Z4, ma.ENEMIES_B_Z4_NB)
+            enb, ecst = ma.enb_bin([(0, [groupes[g] for g in ma.ENEMIES_B_DOORS]), (4, groupes4)],
+                                   {0: etat7, 4: z4}, ma.ENEMIES_A_TABLE, ma.ENEMIES_A_NB, (0, ma.GOBLIN_SCRIPT))
     finally:
         ma.eb_images_bin = garde
-    cst["ENA_FICHES"] = ecst["ENA_FICHES"]
-    cst["ENA_FICHE"] = ecst["ENA_FICHE"]
-    cst["ENB_ENTETE"] = ecst["ENB_ENTETE"]
-    return enb, etat7[ma.CHUTE_TABLE:ma.CHUTE_TABLE + ma.CHUTE_NB]
+    cst["ENA_FICHES"] = ecst["ENA_CARDS"]
+    cst["ENA_FICHE"] = ecst["ENA_CARD"]
+    cst["ENB_ENTETE"] = ecst["ENB_HEADER"]
+    return enb, etat7[ma.FALL_TABLE:ma.FALL_TABLE + ma.FALL_NB]
 
 
 # --- creatures (sprites 6-7 de l'original) -----------------------------------------------------
@@ -424,15 +424,15 @@ def creatures(imgs, cst):
     mot zone de chaque fiche (+16) et de chaque base d'arret (+4) : les deux zones chargent des donnees
     differentes aux memes adresses (cles (zone, adresse))."""
     if FIN:                              # zone 10 ($29d32 : $3a8d0, 30 fiches, pas de bases d'arret ni de fiches lancees)
-        mems = {10: open(os.path.join(ETAT, ma.PF_ETAT + ".bin"), "rb").read()}
+        mems = {10: open(os.path.join(ETAT, ma.PF_STATE + ".bin"), "rb").read()}
         table_zones = [(10, ma.PF_CREATURES + 0x28 * i) for i in range(ma.PF_CREATURES_NB)]
         liste = list(table_zones)
     else:
         mems = {0: open(os.path.join(ETAT, "statue.bin"), "rb").read(),
-                4: open(os.path.join(ETAT, f"{ma.ZONE4_ETAT}.bin"), "rb").read()}
+                4: open(os.path.join(ETAT, f"{ma.ZONE4_STATE}.bin"), "rb").read()}
         table_zones = ([(0, ma.CREATURES_TABLE + 0x28 * i) for i in range(ma.CREATURES_NB)]
                        + [(4, ma.CREATURES_Z4 + 0x28 * i) for i in range(ma.CREATURES_Z4_NB)])
-        liste = table_zones + [(0, ma.MONSTRE_FICHE), (4, ma.LIGHT_FICHE)]
+        liste = table_zones + [(0, ma.MONSTER_CARD), (4, ma.LIGHT_CARD)]
     fiches = [(z, mems[z][a:a + 0x28]) for z, a in liste]
     tables, images = {}, []
     lignes = {}  # (zone, adresse de l'etape) -> (ligne min, ligne max) : zones de palette des images
@@ -449,7 +449,7 @@ def creatures(imgs, cst):
         noter(z, lignes_creature(m, f), f[0x27])
         e0 = m[table:table + 14]
         if z == 0 and k_f < len(table_zones) and e0[9] and e0[8] == 1:  # attend l'evenement de la base $63a
-            n = max(n, ma.simuler_creature(m, f, debut=1)[1])
+            n = max(n, ma.simuler_creature(m, f, begin=1)[1])
             noter(z, lignes_creature(m, f, debut=1), f[0x27])
         coul = struct.unpack(">6H", f[0xE:0x1A])
         cle = (z, table)
@@ -479,14 +479,14 @@ def creatures(imgs, cst):
                     | (2 if struct.unpack(">H", f[0x20:0x22])[0] == 0x23 else 0))
         d_fiches += struct.pack(">HhhHHBBBBBBHH", base, x, xlim, off_tab[(z, struct.unpack(">L", f[8:12])[0])],
                                 sz, f[0x22], f[0x23], f[0x24], f[0x25], f[0x26], f[0x27], z, derriere)
-    les_arrets = () if FIN else ((0, ma.CREATURES_ARRETS, ma.CREATURES_NB_ARRETS),
-                                 (4, ma.CREATURES_Z4_ARRETS, ma.CREATURES_Z4_NB_ARRETS))
+    les_arrets = () if FIN else ((0, ma.CREATURES_STOPS, ma.CREATURES_NB_STOPS),
+                                 (4, ma.CREATURES_Z4_STOPS, ma.CREATURES_Z4_NB_STOPS))
     arrets = b"".join(mems[z][a + 4 * i:a + 4 * i + 4] + struct.pack(">H", z)  # base, sous-zone, zone
                       for z, a, n in les_arrets for i in range(n))
     rangs = []
     coul_light = coul_torche = None
     if not FIN:
-        coul_light = struct.unpack(">6H", mems[4][ma.LIGHT_FICHE + 0xE:ma.LIGHT_FICHE + 0x1A])
+        coul_light = struct.unpack(">6H", mems[4][ma.LIGHT_CARD + 0xE:ma.LIGHT_CARD + 0x1A])
         f_torche = ma.CREATURES_Z4 + 0x28 * TORCHE_FICHE
         coul_torche = struct.unpack(">6H", mems[4][f_torche + 0xE:f_torche + 0x1A])
     cst["TORCHE_PLACE"], cst["TORCHE_JAUNE"] = TORCHE_PLACE, f"0x{mp.ste(TORCHE_JAUNE):03x}"
@@ -507,10 +507,10 @@ def creatures(imgs, cst):
             lum = sorted(range(3), key=lambda k_: -sum((c29[k_] >> s_) & 15 for s_ in (0, 4, 8)))
             for k_, c_ in zip(lum, rec):
                 c29[k_] = c_
-        c25 = [c or ma.HEROS_PAL[9 + k] for k, c in enumerate(coul[3:])]
+        c25 = [c or ma.HERO_PAL[9 + k] for k, c in enumerate(coul[3:])]
         if att == 1:  # attaches : 16 couleurs (heros ; 25-27 et 29-31 de la fiche)
             ind = sprite2(m, adr, hh) | (sprite2(m, adr + 4 * hh + 8, hh) << 2)
-            pal = list(ma.HEROS_PAL)
+            pal = list(ma.HERO_PAL)
             pal[13:16], pal[9:12] = c29, c25
         else:  # 2 sprites cote a cote : couleurs 29-31
             ind = np.hstack([sprite2(m, adr, hh), sprite2(m, adr + 4 * hh + 8, hh)])
@@ -542,15 +542,15 @@ def creatures(imgs, cst):
         rangs.append(imgs.ajouter_pal(ind, pal, zs))
     ZONE_IMG = None
     offs = b"".join(struct.pack(">L", r) for r in rangs)
-    o_arr = ma.CR_ENTETE + len(d_fiches)
+    o_arr = ma.CR_HEADER + len(d_fiches)
     o_tab = o_arr + len(arrets)
     o_offs = o_tab + len(d_tab)
     o_img = o_offs + len(offs)
     tete = struct.pack(">LLLLHH", o_tab, o_offs, o_img, o_arr, len(table_zones), len(arrets) // 6)
     cst["CR_STATUE"] = len(table_zones)
     cst["CR_LIGHT"] = len(table_zones) + 1
-    cst["CR_DEPART"] = ma.CREATURES_DEPART
-    cst["CR_ENTETE"] = ma.CR_ENTETE
+    cst["CR_DEPART"] = ma.CREATURES_START
+    cst["CR_ENTETE"] = ma.CR_HEADER
     return tete + bytes(d_fiches) + arrets + bytes(d_tab) + offs
 
 
@@ -559,18 +559,18 @@ def creatures(imgs, cst):
 
 def pieges(imgs, cst):
     m = open(os.path.join(ETAT, "statue.bin"), "rb").read()
-    pal_pic = list(ma.HEROS_PAL)
+    pal_pic = list(ma.HERO_PAL)
     pal_pic[9:12], pal_pic[13:16] = [0xAAA, 0x999, 0x888], [0x666, 0x555, 0x444]
-    pic = sprite2(m, ma.PIC_IMAGE, ma.PIC_H) | (sprite2(m, ma.PIC_IMAGE + 4 * ma.PIC_H + 8, ma.PIC_H) << 2)
+    pic = sprite2(m, ma.SPIKE_IMAGE, ma.SPIKE_H) | (sprite2(m, ma.SPIKE_IMAGE + 4 * ma.SPIKE_H + 8, ma.SPIKE_H) << 2)
     cst["OB_PIC"] = imgs.ajouter_pal(pic, pal_pic, [1, 2, 3])
-    cst["PIC_H"] = ma.PIC_H
+    cst["PIC_H"] = ma.SPIKE_H
     cst["OB_PIEGE"] = None
-    for adr in ma.PIEGE_IMAGES:
-        r = imgs.ajouter_pal(sprite2(m, adr, ma.PIEGE_H), [0, 0x555, 0x444, 0x333], [2, 3])
+    for adr in ma.HAZARD_IMAGES:
+        r = imgs.ajouter_pal(sprite2(m, adr, ma.HAZARD_H), [0, 0x555, 0x444, 0x333], [2, 3])
         cst["OB_PIEGE"] = cst["OB_PIEGE"] if cst["OB_PIEGE"] is not None else r
     cst["OB_FOSSE"] = None
-    for adr in ma.FOSSE_IMAGES:
-        ind = np.hstack([sprite2(m, adr, ma.FOSSE_H), sprite2(m, adr + 0x14, ma.FOSSE_H)])
+    for adr in ma.PIT_IMAGES:
+        ind = np.hstack([sprite2(m, adr, ma.PIT_H), sprite2(m, adr + 0x14, ma.PIT_H)])
         r = imgs.ajouter_pal(ind, [0, 0x450, 0x340, 0x230], [3])
         cst["OB_FOSSE"] = cst["OB_FOSSE"] if cst["OB_FOSSE"] is not None else r
 
@@ -580,11 +580,11 @@ def pieges(imgs, cst):
 
 def tables_heros():
     mem = open(os.path.join(ETAT, "chip.bin"), "rb").read()
-    fin = mem.index(b"\x32", ma.SAUT_TABLE)
-    saut = mem[ma.SAUT_TABLE:fin + 1]
+    fin = mem.index(b"\x32", ma.JUMP_TABLE)
+    saut = mem[ma.JUMP_TABLE:fin + 1]
     mort = bytearray()
     for e in range(10):
-        adr = ma.MORT_TABLE + 4 * e
+        adr = ma.DEATH_TABLE + 4 * e
         ptr, haut, dy = (int.from_bytes(mem[adr:adr + 2], "big"), mem[adr + 2],
                          struct.unpack("b", mem[adr + 3:adr + 4])[0])
         img, ligne = divmod(ptr, 2 * h.FRAME)
@@ -611,30 +611,30 @@ def construire():
     crea = creatures(imgs, cst)
     enb, chute = ennemis(imgs, cst)
     if FIN:                              # squelettes : moteur des guerriers de l'arbre, images aux memes adresses (contenu
-        pf = open(os.path.join(ETAT, ma.PF_ETAT + ".bin"), "rb").read()   # de la zone 10), couleurs du premier plan
+        pf = open(os.path.join(ETAT, ma.PF_STATE + ".bin"), "rb").read()   # de la zone 10), couleurs du premier plan
         import planar                    #  (places 9-15) ; boites de 64 px (rangees a droite ou a gauche)
-        for nom, liste, droite in (("FIN_GUERRIER", ma.GUERRIER_IMAGES, True),
-                                   ("FIN_GUERRIERG", ma.GUERRIERG_IMAGES, False)):
+        for nom, liste, droite in (("FIN_GUERRIER", ma.WARRIOR_IMAGES, True),
+                                   ("FIN_GUERRIERG", ma.WARRIORG_IMAGES, False)):
             cst[nom] = len(imgs.dir)
             for a, larg in liste:
-                ind = planar.planar_to_indices(pf[a:a + 3 * larg * ma.GUERRIER_H // 8], larg, ma.GUERRIER_H, 3)
-                boite = np.zeros((ma.GUERRIER_H, 64), np.uint8)
+                ind = planar.planar_to_indices(pf[a:a + 3 * larg * ma.WARRIOR_H // 8], larg, ma.WARRIOR_H, 3)
+                boite = np.zeros((ma.WARRIOR_H, 64), np.uint8)
                 x0 = 64 - larg if droite else 0
                 boite[:, x0:x0 + larg] = ind
                 imgs.ajouter_indices([np.where(boite > 0, boite + 8, 0).astype(np.uint8)], boite > 0)
-        cst["FIN_GUERRIER_H"] = ma.GUERRIER_H
+        cst["FIN_GUERRIER_H"] = ma.WARRIOR_H
     saut, mort = tables_heros()
     # palettes du premier plan (places 9-15) : eclair (obstacle touche) et explosion du gobelin
     jeu = open(os.path.join(FALCON, "assets", "extracted", "mem_jeu.bin"), "rb").read()
     pals = b"".join(struct.pack(">7H", *[mp.ste(int.from_bytes(jeu[a + 2 * i:a + 2 * i + 2], "big"))
-                                         for i in range(7)]) for a in (ma.PP_ECLAIR, ma.PP_EXPLOSION))
+                                         for i in range(7)]) for a in (ma.PP_LIGHTNING, ma.PP_EXPLOSION))
     # palettes du premier plan selon la position (zone 0, loc_36e0e : 11 passages ; zone 4, loc_36daa :
     # 4, leurs bases ne recoupent pas celles de la zone 0) : en passant par la base d'un passage,
     # palette de droite ou de gauche selon le sens
-    passages, depart, mem_pp = ma.PP_PASSAGES, ma.PP_DEPART, jeu
+    passages, depart, mem_pp = ma.PP_PASSAGES, ma.PP_START, jeu
     if FIN:                              # zone 10 (loc_36ff0, table $37074 ; palettes de l'etat pf1) et le flash du boss
-        passages, depart = ma.PF_PASSAGES, ma.PF_PP_DEPART
-        mem_pp = open(os.path.join(ETAT, ma.PF_ETAT + ".bin"), "rb").read()
+        passages, depart = ma.PF_PASSAGES, ma.PF_PP_START
+        mem_pp = open(os.path.join(ETAT, ma.PF_STATE + ".bin"), "rb").read()
     adrs = sorted({depart} | {x for _, d_, g in passages for x in (d_, g)} | ({ma.PF_PP_FLASH} if FIN else set()))
     if FIN:
         cst["FIN_PP_FLASH"] = adrs.index(ma.PF_PP_FLASH)

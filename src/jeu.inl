@@ -1,7 +1,7 @@
 //======================================================================================================================
 //	Logique du jeu dans la plaine (inclus par plaine.cpp) : heros (marche, demi-tour, saut, accroupi, coups), energie,
 //	ennemis des systemes A et B, creatures, pieges, fosse. Portage en C++ de la logique de beast-falcon (src/beast.s),
-//	elle-meme relevee dans l'original (adresses entre parentheses ; analyse : beast-falcon docs/analyse-chargement.md).
+//	elle-meme relevee dans l'original (adresses entre parentheses ; analyse : beast-falcon docs/analysis.md).
 //	Un tick = une VBL de 50 Hz (valeurs de l'original telles quelles). Coordonnees de l'original :
 //	- base = camera / 2 ($382d2) ; camera du premier plan = 2 x base ($382d4) ;
 //	- objets A et B : x en pixels du premier plan, x ecran = x - camera - OBJ_FENETRE (255 dans la fenetre de

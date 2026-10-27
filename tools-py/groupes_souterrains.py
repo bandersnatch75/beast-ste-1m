@@ -1,6 +1,6 @@
 """Etude du moteur des souterrains sur STE : travail de composition par image, sur toute la carte.
 
-Souterrains de l'original (docs/analyse-chargement.md de beast-falcon) : premier plan = carte de
+Souterrains de l'original (docs/analysis.md de beast-falcon) : premier plan = carte de
 91 colonnes x 59 rangees de tuiles 32x25 en 3 plans (7 couleurs), defilement horizontal de 2 px
 par pas et vertical (echelles : 1 ligne par tick) ; fond = image 320x184 en 3 plans (7 couleurs),
 qui defile a mi-vitesse horizontalement, jamais verticalement ; fenetre de 184 lignes.
@@ -18,7 +18,7 @@ import numpy as np
 
 FALCON = os.path.expanduser("~/Projets/beast-falcon")
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
-from tiles import tile_indices  # noqa: E402
+from tiles import tile_indices# noqa: E402
 import planar  # noqa: E402
 
 JEU = os.path.join(FALCON, "assets", "extracted", "jeu")
