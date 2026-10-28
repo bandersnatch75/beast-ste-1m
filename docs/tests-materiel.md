@@ -14,6 +14,12 @@
 - Ecran du materiel : TOS 1.62 / 2.06 (version, annee), Mega STE, STF (message), moniteur monochrome
   (message en haute resolution, texte du TOS : brouille sous Hatari, a voir sur vraie machine), 1 / 2 Mo (message),
   retour au bureau dans la bonne resolution ; bureau en basse resolution (40 colonnes : bloc de 38).
+- **Retour au bureau** (2026-10-28, repris de beast-ste : `bureau_noter` / `bureau_rendre`, src/ecrans.inl) : le mode du
+  bureau (ecran, resolution, palettes ST et Falcon, VsetMode) est note avant AGT, qui passe en moyenne resolution, et
+  remis en fin de jeu (Echap sur l'ecran de titre), apres un echec au chargement et quand le materiel est refuse. Avant :
+  bureau en moyenne resolution dans la geometrie de la basse, deux couleurs (vu sous Hatari, EmuTOS et TOS 1.62,
+  corrige : `BEAST1DE.PRG`) ; sur Falcon refuse, 2 bombes (beast-ste, vrai Falcon). A verifier : STE et Mega STE, bureau
+  en basse resolution dans ses couleurs, sans bombe ; Falcon refuse, bureau intact.
 - **Ecran de chargement** (`BEASTL.PRG`, ou BEASTSTE.PRG : bouton sur l'ecran de titre) : passage en moyenne
   resolution a la ligne 175 et retour en basse a la ligne 192 (sous Hatari, effet des la ligne precedente ; sur vrai
   STE, a confirmer : la queue des f, g, y doit etre entiere sur la ligne 190) (ecriture de `$ff8260` par la liste, dans la bordure

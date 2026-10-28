@@ -244,7 +244,6 @@ static void pcs_palier(const image_pcs_t &p, s16 k)
 
 static void *tos_log, *tos_phys;
 static s16 tos_rez;
-static u16 tos_pal[16];
 
 static const int INTRO_NB = 3;
 static const char *const intro_noms[INTRO_NB] = { "PSY.PCS", "REFL.PCS", "TITRE.PCS" };
@@ -257,15 +256,49 @@ static long intro_t_corr;
 #define MATERIEL_VBL 150						// ecran du materiel : au moins 3 s (une touche l'abrege)
 #endif
 
-static void tos_restaurer()
+// Bureau tel qu'au lancement, avant AGT (superviseur, par Supexec depuis main) : ecran, resolution, mode du Falcon,
+// palettes ST et Falcon
+static void *bur_log, *bur_phys;
+static s16 bur_rez, bur_mode = -1;			// (bur_mode : Falcon seulement)
+static u16 bur_pal[16];
+static u32 bur_rgb[256];
+
+static long bureau_noter()
 {
-	Setscreen(tos_log, tos_phys, tos_rez);
-	Setpalette(tos_pal);
-	Vsync();
+	bur_log = Logbase();
+	bur_phys = Physbase();
+	bur_rez = Getrez();
+	for (s16 c = 0; c < 16; c++)
+		bur_pal[c] = (u16)Setcolor(c, -1);
+	u32 mch;
+	if (cookie(0x5f4d4348, &mch) && (mch >> 16) == 3)	// '_MCH' : Falcon
+	{
+		bur_mode = (s16)VsetMode(-1);
+		VgetRGB(0, 256, bur_rgb);
+	}
+	return 0;
 }
 
-// apres l'intro : ecran du bureau, palette noire jusqu'a la fin (AGT sauve cet etat ; tos_restaurer remet la
-// palette du bureau)
+// retour au bureau dans son mode (fin du jeu, echec au chargement, materiel refuse) : AGT est passe en moyenne
+// resolution, et le Falcon ne garde pas le mode ST qu'AGT a mis. L'ecran ST
+// (32000 octets) ne depasse pas celui du bureau : VsetScreen en un temps (cf. beast-falcon falcon.i)
+static void bureau_rendre()
+{
+	if (bur_mode >= 0)
+		VsetScreen(bur_log, bur_phys, 3, bur_mode);
+	else
+		Setscreen(bur_log, bur_phys, bur_rez);
+	Setpalette(bur_pal);						// (ecrite a la VBL : avant celle du Falcon)
+	Vsync();
+	if (bur_mode >= 0 && !(bur_mode & 0x80))	// mode du Falcon (en mode compatible ST, STMODES : palette ST seule)
+	{
+		VsetRGB(0, 256, bur_rgb);
+		Vsync();
+	}
+}
+
+// apres l'intro : ecran du bureau, palette noire jusqu'a la fin (AGT sauve cet etat ; bureau_rendre remet la
+// resolution et la palette du bureau)
 static void tos_rendre()
 {
 	static const u16 noir[16] = { 0 };
@@ -362,8 +395,6 @@ static bool ecran_materiel()
 	tos_log = Logbase();
 	tos_phys = Physbase();
 	tos_rez = Getrez();
-	for (s16 c = 0; c < 16; c++)
-		tos_pal[c] = (u16)Setcolor(c, -1);
 	materiel_t m;
 	detecter(m);
 	son_tampons = son_tampons_allouer();		// (avant les donnees de l'intro, liberees ensuite)
@@ -451,6 +482,8 @@ static bool ecran_materiel()
 		mt_centre(y, "PRESS A KEY TO RETURN TO THE DESKTOP");
 		mt_vider();
 		Bconin(2);
+		mt_txt("\033E\033e");					// (ecran efface, curseur rendu)
+		bureau_rendre();
 		return false;
 	}
 	mt_centre(y, "LOADING...");
