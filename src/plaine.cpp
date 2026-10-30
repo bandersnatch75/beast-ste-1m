@@ -156,7 +156,7 @@ static const s16 NA_MAX = NA_P > NA_F ? NA_P : NA_F;
 #define BENCH_TOUR 0
 #endif
 #ifndef MSTE16
-#define MSTE16 1								// Mega STE a 16 MHz, cache (0 : 8 MHz, comme AGT le laisse)
+#define MSTE16 0								// Mega STE a 8 MHz, comme AGT le laisse (1 : 16 MHz et cache ; echec sur vrai Mega STE, 2026-10-30)
 #endif
 #ifndef LISTE_DUMP
 #define LISTE_DUMP 0

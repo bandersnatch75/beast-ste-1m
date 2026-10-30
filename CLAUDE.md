@@ -57,8 +57,9 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
   ; sons a mi-frequence `tools-py/son_demi.py`) ; `lire_fichier` (`src/fichier.h`) et `lzm_depack` (`src/lzm.s`).
 - Son (`docs/son-ste.md`, `src/son.s`) : `SONTEST.PRG`, `SONTEST6`/`B`/`D`/`E`/`L`/`M`/`X`, `SONTESTQ`/`S`/`V` (banques
   1 Mo des souterrains).
-- **Mega STE** : 16 MHz avec le cache (`liste_mste`, src/liste.s), intro par une routine a part (`pc6_timera_mste`) ;
-  `MACHINE=megaste HATARI_EXTRA="--cpuclock 16"`.
+- **Mega STE** : 8 MHz sans cache, comme AGT le laisse (`MSTE16` = 0 par defaut depuis le 2026-10-30 : echec sur un
+  vrai Mega STE, docs/tests-materiel.md ; `-DMSTE16=1` : 16 MHz avec le cache, `liste_mste`, src/liste.s), intro par une
+  routine a part (`pc6_timera_mste`) ; `MACHINE=megaste TOS=206` (+ `HATARI_EXTRA="--cpuclock 16"` pour 16 MHz).
 - Joypad STE / Jaguar du port A (2026-10-17, comme beast-falcon) : `src/joypad.h` (`pad_lire`, interruptions masquees
   sauf pendant l'intro PhotoChrome ; `pad_dir`, `pad_boutons`, `pad_touches`) ; dans `commandes()` (plaine.cpp,
   souter.cpp : relevees a chaque VBL) : A = feu, B = saut, C = saut puis coup de pied ; titre : touches 1-3 du joypad ;

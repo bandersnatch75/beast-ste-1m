@@ -31,7 +31,14 @@
   decompression + 0,65 s de fond sous Hatari) en passant l'ecran tout de suite (bouton) : temps sur l'image figee ;
   chateau -> jetpack (sans ecran : noir de ~7,4 s sous Hatari) ; premier chargement apres l'intro. Fond recalcule au
   Blitter (`fond_versions`) : decor des souterrains et de la plaine sans colonnes fausses (Mega STE : cache 16 MHz).
-- **Mega STE a 16 MHz** (`liste_mste`, docs/mesures-niveaux.md) : le jeu passe le Mega STE a 16 MHz avec le cache.
+- **Mega STE, retour du 2026-10-30** (beta-testeur de beast-ste, vrai Mega STE, TOS 2.06, 4 Mo, V0.5 a 16 MHz) : intro
+  PhotoChrome brouillee (lignes verticales de pixels aleatoires, images decalees) ; ecran de titre qui ne fait que
+  descendre ; texte de l'ecran de chargement qui clignote ; partie avec le son, jouable, mais image illisible
+  (clignote, saccade). (Le bandeau fixe du haut de l'ecran de titre est voulu.) Selon le testeur, le Blitter du
+  Mega STE prend un cycle de plus par blit (4 au lieu de 3) : notre `nop` de moins, cale sous Hatari, ne compense sans
+  doute pas un retard qui s'accumule sur les 3 palettes de 14 mots de chaque ligne. Fait : partie a 8 MHz par defaut
+  (`MSTE16` = 0, comme beast-ste). A faire : verifier la partie a 8 MHz sur le Mega STE, puis recaler l'intro.
+- **Mega STE a 16 MHz** (`-DMSTE16=1` depuis le 2026-10-30, `liste_mste`, docs/mesures-niveaux.md) : le jeu passe le Mega STE a 16 MHz avec le cache.
   Pas de traits ni de lignes coupees aux changements de couleur (ciel de la plaine, bas de l'ecran : mur, herbe ;
   souterrains ; texte des ecrans de chargement) ; sinon ajuster `LISTE_DELAI_MSTE` (src/liste.s : 36 a 50 sous Hatari,
   plage etroite) ou revenir a 8 MHz (`-DMSTE16=0`). Intro PhotoChrome (repassee a 8 MHz) intacte. Fluidite (25 img/s

@@ -1787,7 +1787,7 @@ static int souter_principal()
 #ifndef SOUTER_MODULE
 	g_tracked_allocation_ += (int)(&end);
 	machinestate.configure();
-#if !defined(MSTE16) || MSTE16
+#if defined(MSTE16) && MSTE16
 	liste_mste();								// Mega STE : 16 MHz et cache (src/liste.s)
 #endif
 	printf("Souterrains (prototype STE) : chargement...\r\n");

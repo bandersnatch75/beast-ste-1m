@@ -121,3 +121,9 @@ SOUTERN1/N3/O1) identiques au pixel pres a celles du STE ; STE inchange.
 
 Mesures : `MACHINE=megaste HATARI_EXTRA="--cpuclock 16" scripts/bench.sh PROG.PRG VBL`. A confirmer sur un vrai Mega STE
 (fidelite du cache sous Hatari, `docs/tests-materiel.md`).
+
+**2026-10-30 : 8 MHz par defaut** (`MSTE16` = 0, comme beast-ste). Retour d'un beta-testeur de beast-ste (vrai Mega STE,
+TOS 2.06, 4 Mo, V0.5) : le jeu tourne, avec le son, mais l'image clignote et saccade au point qu'on ne voit rien ; ecran
+de titre et texte de l'ecran de chargement aussi. Suspect principal : l'attente de 43 tours, calee sous Hatari, dont le
+cache du Mega STE n'est sans doute pas fidele au cycle pres. Le Mega STE revient donc au rythme du STE (premiere
+colonne) ; `-DMSTE16=1` garde la version 16 MHz pour la recaler sur le vrai materiel.

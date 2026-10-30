@@ -121,7 +121,7 @@ _pcs_ouvrir:
 	beq.s	.ste
 	move.l	#pc6_timera_mste,$134.w
 	move.b	$ffff8e21.w,pc6_vitesse		; affichage au cycle pres : Mega STE a 8 MHz, sans cache
-	clr.b	$ffff8e21.w			;  (le jeu le met a 16 MHz : liste_mste)
+	clr.b	$ffff8e21.w			;  (-DMSTE16=1 : le jeu le met a 16 MHz, liste_mste)
 .ste:
 	bset	#5,$fffffa07.w
 	bset	#5,$fffffa13.w
