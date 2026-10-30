@@ -28,9 +28,9 @@ static void pad_lire(bool masquer = true)		// (masquer = false : intro PhotoChro
 	*lignes = 0xfffe;
 	(void)*attente;
 	(void)*attente;
-	u8 d = (u8)((u16)~*lignes >> 8) & 15;
-	u8 bt = 0;
-	u16 b = *boutons;
+	u16 b = *boutons;							// boutons d'abord, comme les lignes 1-3 (vrai Falcon, 2026-10-24 :
+	u8 d = (u8)((u16)~*lignes >> 8) & 15;		//  lu apres les directions, A n'etait jamais vu ; vrai STE,
+	u8 bt = 0;									//  2026-10-31 : A sans effet, comme sur le Falcon)
 	if (!(b & 2))
 	{
 		d |= 0x80;								// A = feu
