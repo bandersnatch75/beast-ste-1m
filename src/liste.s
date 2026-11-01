@@ -5,7 +5,8 @@
 *	- choisit l'image a montrer : celle en attente (_liste_attente), si l'image affichee l'est
 *	  depuis _liste_rythme VBL au moins (Quality : 2) ; sinon la meme ;
 *	- ecrit la palette et les registres video de la ligne 0 de cette image (en-tete de sa liste ;
-*	  ecrase ce qu'AGT vient d'ecrire : sa file ne connait que deux tampons) ;
+*	  ecrase ce qu'AGT vient d'ecrire : sa file ne connait que deux tampons), compteur video et
+*	  adresse de base (2026-11-01 : a-coup de l'ecran de chargement sur vrai STE) ;
 *	- arme le Timer B (comptage des fins de ligne affichees) sur la premiere entree.
 *	Chaque entree est un morceau de code genere par plaine.cpp, declenche une ligne plus tot (fin
 *	de la ligne y - 2) : il attend que le compteur d'adresse video atteigne le debut de la ligne y
@@ -82,6 +83,9 @@ _liste_vbl:
 .pal:	move.b	9(a0),$ffff8205.w		; ligne 0
 	move.b	10(a0),$ffff8207.w
 	move.b	11(a0),$ffff8209.w
+	move.b	9(a0),$ffff8201.w		; et l'adresse de base : une VBL sautee ou en retard (lecture
+	move.b	10(a0),$ffff8203.w		;  du disque dur par AHDI, vrai STE) reaffiche cette image et pas
+	move.b	11(a0),$ffff820d.w		;  le tampon d'AGT ($ff820d en dernier : remis a 0 par les autres)
 	move.b	12(a0),$ffff8265.w
 	move.b	13(a0),$ffff820f.w
 	move.w	(a0),d0				; ligne de la premiere entree

@@ -65,6 +65,11 @@
   ou d'usure genants ? le moteur reste allume ?), le GEMDOS relit bien la nouvelle (`disque_changement`, src/disque.s),
   aucun "Data on disk may be damaged" ; une disquette ejectee pendant une lecture ; un lecteur externe (B:) n'est pas
   gere. Durees de chargement reelles (sous Hatari, lecteur emule : ~50 s pour la plaine).
+- **A-coup de l'ecran de chargement (retour du 2026-11-01)** : vrai STE (disque dur, AHDI 6.06) : l'image saute une fois
+  au milieu du chargement, et a l'entree d'un souterrain. Hypothese : pendant la lecture, notre VBL arrive en retard ou
+  saute ; le materiel recharge alors le compteur video depuis l'adresse de base, qui restait celle d'AGT (autre tampon).
+  `liste_vbl` (src/liste.s) ecrit desormais aussi l'adresse de base ($ff8201/03/0d) ; images identiques sous Hatari.
+  A verifier : plus d'a-coup ; la musique a-t-elle un accroc au meme moment (VBL bloquee par le pilote) ?
 - **Joypad, bouton A (retour du 2026-10-31)** : beta-testeur sur vrai STE (4 Mo, TOS 1.62, AHDI 6.06, V0.5) : intro
   PhotoChrome correcte, mais le bouton A du joypad Jaguar sans effet. Meme defaut que sur le vrai Falcon (2026-10-24) :
   la ligne 0 lisait les directions avant les boutons ($ff9200) ; desormais les boutons d'abord, comme les lignes 1-3
