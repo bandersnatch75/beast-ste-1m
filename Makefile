@@ -45,6 +45,9 @@ include $(AGTROOT)/makedefs
 # optimisation du C++ : -O2 (AGT : -Ofast, dont l'inlining triple presque la taille du code : 72 Ko de plus pour le jeu
 # complet, qui ne tiendrait plus en 4 Mo ; vitesse presque la meme) ; OPT=-Ofast pour comparer
 OPT ?= -O2
+# en-tetes et .inl locaux : toute modification recompile les objets C++ (avant : joypad.h, commandes.h...
+#  absents ; le kit du 2026-10-31 n'avait pas le correctif du joypad)
+SRC_H := $(wildcard src/*.h src/*.inl)
 CODEOPTFLAGS = $(TARGETFLAGS) $(OPT) -fomit-frame-pointer -fstrict-aliasing
 
 # en-tetes generes (build/data/plaine.h)
@@ -113,7 +116,7 @@ $(PLAINE_1M_VAR:%=$(BUILD_DIR)/src/var/%.tos): PROJECT_OBJ := $(subst $(BUILD_DI
 # fin de partie) et ses variantes de test (src/var/BEAST*.cpp)
 $(HD)/BEAST%.PRG: $(BUILD_DIR)/src/var/BEAST%.prg
 	cp $< $@
-$(BEAST_VAR:%=$(BUILD_DIR)/src/var/%.o): src/plaine.cpp src/jeu.inl src/ecrans.inl build/data/plaine.h build/data/objets.h \
+$(BEAST_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/plaine.cpp src/jeu.inl src/ecrans.inl build/data/plaine.h build/data/objets.h \
 	build/data/ecrans.h build/data/titre.h build/data/finale.h src/finale.inl build/data/ovl_etat.h src/fichier.h
 # taille de l'etat du module des souterrains (donnees + BSS de SOUTER.OVL), connue du programme sans lire le module
 # (version disquettes : il n'est pas sur la disquette du lancement)
@@ -169,7 +172,7 @@ $(HD)/PCSCAL.PRG: $(BUILD_DIR)/src/pcscal.prg
 $(HD)/PCSCALM.PRG: $(BUILD_DIR)/src/var/PCSCALM.prg
 	cp $< $@
 
-$(BUILD_DIR)/src/var/PCSCALM.o: src/pcscal.cpp
+$(BUILD_DIR)/src/var/PCSCALM.o: $(SRC_H) src/pcscal.cpp
 
 $(HD)/BENCHC.PRG: $(BUILD_DIR)/src/benchc.prg
 	@mkdir -p $(HD)
@@ -229,13 +232,13 @@ $(HD)/TITREL.BIN $(HD)/CRANE.BIN $(HD)/FELIC.BIN $(HD)/TABL16.BIN $(CHARG_BIN:%=
 $(HD)/%.BIN: build/data/%.BIN
 	cp $< $@
 
-$(PLAINE_VAR:%=$(BUILD_DIR)/src/var/%.o): src/plaine.cpp src/jeu.inl build/data/plaine.h build/data/objets.h
+$(PLAINE_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/plaine.cpp src/jeu.inl build/data/plaine.h build/data/objets.h
 
 # moteur des souterrains en module charge a la demande (src/souter_ovl.h) : SOUTER.OVL (format PRG,
 # point d'entree src/ovl_debut.s en tete), les routines sans etat liees avec lui
 OVL_OBJ := $(BUILD_DIR)/src/ovl_debut.o $(BUILD_DIR)/src/souter_ovl.o $(BUILD_DIR)/src/compo_sout.o $(BUILD_DIR)/src/objets.o \
 	$(BUILD_DIR)/src/lzm.o $(BUILD_DIR)/src/ovl_libc.o
-$(BUILD_DIR)/src/souter_ovl.o: src/souter_ovl.cpp src/souter_ovl.h src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl \
+$(BUILD_DIR)/src/souter_ovl.o: $(SRC_H) src/souter_ovl.cpp src/souter_ovl.h src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl \
 	src/souter_mod.h build/data/souter.h build/data/chateau.h build/data/souter_tour.h
 $(HD)/SOUTER.OVL: $(OVL_OBJ)
 	$(LINK) -nostdlib -nostartfiles $(CODEGENFLAGS) -Wl,-Map,$(BUILD_DIR)/src/SOUTER_OVL.map -Wl,-s $(LDOPTS) $(LIBPATHS) \
@@ -245,7 +248,7 @@ $(HD)/SOUTER.OVL: $(OVL_OBJ)
 OVL_VAR := SOUTOVLA SOUTOVLC SOUTOVLJ SOUTOVLM
 all: $(OVL_VAR:%=$(HD)/%.OVL)
 OVL_COMMUN := $(filter-out $(BUILD_DIR)/src/souter_ovl.o,$(OVL_OBJ))
-$(OVL_VAR:%=$(BUILD_DIR)/src/var/%.o): src/souter_ovl.h src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl \
+$(OVL_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/souter_ovl.h src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl \
 	src/souter_mod.h build/data/souter.h build/data/chateau.h build/data/souter_tour.h
 $(HD)/SOUTOVL%.OVL: $(BUILD_DIR)/src/var/SOUTOVL%.o $(OVL_COMMUN)
 	$(LINK) -nostdlib -nostartfiles $(CODEGENFLAGS) -Wl,-s $(LDOPTS) $(LIBPATHS) $(OVL_COMMUN) $< -lgcc \
@@ -260,7 +263,7 @@ SOUT1M_VAR := $(SOUT1M_BASE:%=SOUT1M%) SOUT1MMJ SOUT1MMC SOUT1MMK SOUT1MMO SOUT1
 all: $(SOUT1M_VAR:%=$(HD)/%.PRG)
 $(HD)/SOUT1M%.PRG: $(BUILD_DIR)/src/var/SOUT1M%.prg
 	cp $< $@
-$(SOUT1M_VAR:%=$(BUILD_DIR)/src/var/%.o): src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl build/data/souter.h \
+$(SOUT1M_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl build/data/souter.h \
 	build/data/chateau.h build/data/souter_tour.h
 build/data/SOUTER.BIN build/data/souter.h build/data/souter_tour.h: tools-py/make_souter.py tools-py/make_plaine.py
 	$(PY) tools-py/make_souter.py build/data
