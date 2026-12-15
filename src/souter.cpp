@@ -2258,12 +2258,13 @@ bool souterrain(souter_param_t &p)
 }
 #ifdef SOUTER_OVL								// (module charge a la demande : point d'entree, appele par src/ovl_debut.s
 ovl_t *ovl;										//  apres les constructeurs statiques)
-extern "C" { u16 liste_delai; }					// (src/compo_sout.s : la copie du module)
+extern "C" { u16 liste_delai, liste_tours; }					// (src/compo_sout.s : la copie du module)
 static ovl_exports_t ovl_exports = { souterrain, souterrain_nouvelle_partie, souterrain_cle2 };
 extern "C" ovl_exports_t *ovl_entree(ovl_t *t)
 {
 	ovl = t;
 	liste_delai = *t->liste_delai;
+	liste_tours = *t->liste_tours;
 	return &ovl_exports;
 }
 #endif

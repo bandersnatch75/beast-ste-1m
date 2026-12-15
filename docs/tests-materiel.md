@@ -51,11 +51,11 @@
   Mega STE prend un cycle de plus par blit (4 au lieu de 3) : notre `nop` de moins, cale sous Hatari, ne compense sans
   doute pas un retard qui s'accumule sur les 3 palettes de 14 mots de chaque ligne. Fait : partie a 8 MHz par defaut
   (`MSTE16` = 0, comme beast-ste). A faire : verifier la partie a 8 MHz sur le Mega STE, puis recaler l'intro.
-- **Mega STE a 16 MHz** (`-DMSTE16=1` depuis le 2026-10-30, `liste_mste`, docs/mesures-niveaux.md) : le jeu passe le Mega STE a 16 MHz avec le cache.
-  Pas de traits ni de lignes coupees aux changements de couleur (ciel de la plaine, bas de l'ecran : mur, herbe ;
-  souterrains ; texte des ecrans de chargement) ; sinon ajuster `LISTE_DELAI_MSTE` (src/liste.s : 36 a 50 sous Hatari,
-  plage etroite) ou revenir a 8 MHz (`-DMSTE16=0`). Intro PhotoChrome (repassee a 8 MHz) intacte. Fluidite (25 img/s
-  presque partout sous Hatari).
+- **Mega STE a 16 MHz** (par defaut depuis le 2026-12-15 ; essaye avec succes sur le vrai Mega STE avec la version 4 Mo, pas
+  encore avec celle-ci) : ni traits ni lignes coupees aux changements de couleur (ciel, mur, herbe ; souterrains ; texte des
+  ecrans de chargement), son, lecture des disquettes pendant le jeu. Retour a 8 MHz : `-DMSTE16=0`.
+- **Echap ou mort dans un souterrain** (corrige le 2026-12-15) : plantait au retour (la liste noire affichee etait dans le module
+  des souterrains, recouvert par la plaine) ; juste sous Hatari (STE et Mega STE), a essayer depuis les disquettes.
 - **Memoire libre** (`BEASTMJ.PRG`, message a l'ecran, une touche pour continuer) : taille du tas (toute la memoire
   libre) et marge quand la plaine est chargee. Sous Hatari (EmuTOS 256 Ko, 4 Mo) : tas 3 698 120, marge 64 Ko ; les
   souterrains prennent ~32 Ko de moins que la plaine. A relever sur un STE de 4 Mo avec TOS 1.62 / 2.06, avec et sans

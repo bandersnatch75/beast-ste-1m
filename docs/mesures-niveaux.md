@@ -127,3 +127,7 @@ TOS 2.06, 4 Mo, V0.5) : le jeu tourne, avec le son, mais l'image clignote et sac
 de titre et texte de l'ecran de chargement aussi. Suspect principal : l'attente de 43 tours, calee sous Hatari, dont le
 cache du Mega STE n'est sans doute pas fidele au cycle pres. Le Mega STE revient donc au rythme du STE (premiere
 colonne) ; `-DMSTE16=1` garde la version 16 MHz pour la recaler sur le vrai materiel.
+
+**2026-12-15 : 16 MHz par defaut** (`MSTE16` = 3). Le delai de 43 tours corrigeait un defaut de Hatari (beast-ste, `MSTEST.PRG` sur
+le vrai Mega STE). `compteur_faux` (src/liste.s) mesure le compteur video au lancement : juste
+(vraie machine), pas de delai ; faux (Hatari a 16 MHz), 43 tours. Images figees du Mega STE identiques a celles du STE.

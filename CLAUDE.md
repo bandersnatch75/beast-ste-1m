@@ -59,15 +59,16 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
   1 Mo des souterrains).
 - Clavier : `src/clavier.s` (interruption de l'ACIA a nous, installee apres celle d'AGT : octets perdus, `$16` ; repris de
   beast-ste). Le Mega STE n'a pas de ports joypad (`src/joypad.h` : pas lus) ; essai : `BEAST1PZ` (registres lus a 0).
-- **Mega STE** : 8 MHz sans cache, comme AGT le laisse (`MSTE16` = 0 par defaut depuis le 2026-10-30 : echec sur un
-  vrai Mega STE, docs/tests-materiel.md ; `-DMSTE16=1` : 16 MHz avec le cache, `liste_mste`, src/liste.s), intro par une
-  routine a part (`pc6_timera_mste`) ; `MACHINE=megaste TOS=206` (+ `HATARI_EXTRA="--cpuclock 16"` pour 16 MHz).
+- **Mega STE** : 16 MHz avec le cache par defaut depuis le 2026-12-15 (`MSTE16` = 3 ; `-DMSTE16=0` : 8 MHz ; `liste_mste`, src/liste.s),
+  valide sur un vrai Mega STE avec la version 4 Mo ; compteur video faux sous Hatari a 16 MHz : mesure au lancement (`compteur_faux`),
+  delai ajoute seulement la : captures identiques au STE ; intro par une
+  routine a part (`pc6_timera_mste`) ; `MACHINE=megaste TOS=206`.
 - Joypad STE / Jaguar du port A (2026-10-17, comme beast-falcon) : `src/joypad.h` (`pad_lire`, interruptions masquees
   sauf pendant l'intro PhotoChrome ; `pad_dir`, `pad_boutons`, `pad_touches`) ; dans `commandes()` (plaine.cpp,
   souter.cpp : relevees a chaque VBL) : A = feu, B = saut, C = saut puis coup de pied ; titre : touches 1-3 du joypad ;
   ecrans (chargement, crane, fin, intro) : A. `PAD=1 scripts/run.sh` : joypad A emule au clavier (`--joy2 keys`,
   `[Joystick2]` de hatari.cfg : fleches, Ctrl droit = A, B, C ; les fleches vont alors au joypad). Sans joypad : rien lu.
-- Version : `V0.5` (`VERSION_STE` de `src/ecrans.inl` : ecran de titre et ecran du materiel ; `readme.txt`) ; 0.3.2-0.4 :
+- Version : `V0.5.1` (`VERSION_STE` de `src/ecrans.inl` : ecran de titre et ecran du materiel ; `readme.txt`) ; 0.3.2-0.4 :
   meme numero que beast-falcon (reste en 0.4), 0.5 : les deux versions STE (2026-10-17). `readme.txt` (en anglais) :
   description, disquettes, commandes, credits.
 - `scripts/setup-tools.sh` : reinstalle AGT (`~/Projets/agtools`), le compilateur (`tools/cross-mint`) et EmuTOS

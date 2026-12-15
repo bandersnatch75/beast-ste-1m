@@ -54,7 +54,7 @@ PhotoChrome : `src/pcs.s` ; donnees : `tools-py/make_intro.py` (+ `make_pcs.py`)
   celle du STE) ; sans elle, intro brouillee sous Hatari (Mega STE a 8 et 16 MHz, TOS 2.06 et EmuTOS). `src/pcs.s` :
   la routine est une macro (`pc6_affichage mste`) assemblee deux fois, `pcs_ouvrir` installe `pc6_timera_mste` si
   `bMegaSTE` (AGT : cookie `_MCH` = `$00010010`). Images du Mega STE identiques au pixel pres a celles du STE ; STE
-  inchange. (AGT remet le Mega STE a 8 MHz, cache coupe, au lancement : le jeu y tourne comme sur un STE.)
+  inchange. (L'intro passe a 8 MHz sans cache, puis le jeu revient a 16 MHz : `liste_mste`, 2026-12-15.)
 - **Pas de table de conversion pour 416 px dans l'outil `pcs` d'AGT** (il ne connait que 320 x 200 ; son
   format de profil CSV n'est pas documente). D'ou notre convertisseur `tools-py/make_pcs.py`, sur une table
   **mesuree sous Hatari** (`PCSCAL.PRG` : chaque ligne d'une seule couleur, une teinte par palette ;

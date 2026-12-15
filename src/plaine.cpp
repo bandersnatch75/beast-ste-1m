@@ -156,7 +156,7 @@ static const s16 NA_MAX = NA_P > NA_F ? NA_P : NA_F;
 #define BENCH_TOUR 0
 #endif
 #ifndef MSTE16
-#define MSTE16 0								// Mega STE a 8 MHz, comme AGT le laisse (1 : 16 MHz et cache ; echec sur vrai Mega STE, 2026-10-30)
+#define MSTE16 3								// Mega STE : 16 MHz et cache (2 : sans le cache ; 0 : 8 MHz, comme AGT le laisse ; src/liste.s)
 #endif
 #ifndef LISTE_DUMP
 #define LISTE_DUMP 0
@@ -328,7 +328,8 @@ extern "C"
 	extern u32 liste_hist[8];
 	extern const u16 *liste_pal0;
 	extern u8 * volatile liste_armee;
-	extern u16 liste_delai;
+	extern u16 liste_delai, liste_tours;
+	extern u8 mste_vitesse;
 	void liste_mste();
 }
 static const int REC = 28;						// enregistrement d'une ligne de tuile (composer_bord)
@@ -1416,7 +1417,7 @@ static void entree(code_t &c, u16 *liste, etat_liste &e, s16 y, u16 cible)
 	e.n++;
 	c.mot(0x48E7); c.mot(0xC080);				// movem.l d0-d1/a0,-(sp)
 	c.mot(0x41F8); c.mot(0x8207);				// lea $ffff8207.w,a0
-	c.mot(0x7228);								// moveq #40,d1 (au plus ~3 lignes d'attente)
+	c.mot(0x7200 | liste_tours);							// moveq #40,d1 (au plus ~3 lignes d'attente)
 	c.mot(0x0108); c.mot(0x0000);				// .w: movep.w 0(a0),d0
 	c.mot(0x0C40); c.cible = c.p; c.mot(cible);	// cmp.w #cible,d0
 	c.mot(0x57C9); c.mot(0xFFF6);				// dbeq d1,.w
@@ -3304,7 +3305,7 @@ static void mem_rendre(void *p)					// (module : la fin de sa derniere allocatio
 static ovl_t ovl_table = { mem_alloc, mem_rendre, son_init, son_vbl, son_musique, son_bruitage, son_fin, son_fondu, liste_vbl,
 	liste_arret, liste_rien, liste_mste, boucle_etalon, prof_temps, prof_demarrer, &liste_active, &liste_attente,
 	&liste_rythme, &liste_pal0, &liste_armee, liste_hist, &vbl_suite, &g_vbl, &joy1, key_states, &liste_delai, 0, &vbl_cmd, disque_attendre,
-	clavier_suivi, &bMegaSTE };
+	clavier_suivi, &bMegaSTE, &liste_tours };
 static u8 *ovl_etat, *ovl_base;					// etat garde, et adresse du module quand il a ete pris
 static u32 ovl_etat_n;
 static bool ovl_etat_ok, ovl_nouvelle = true, ovl_cle2;
@@ -3457,6 +3458,14 @@ static bool niveau_souterrain(s16 niveau)
 	const char *ecran = p.sortie == SO_SORTIE_MORT || p.sortie == SO_SORTIE_ECHAP ? 0 : p.sortie == SO_SORTIE_FIN ?
 		"CHJETS.BIN" : p.sortie == SO_SORTIE_CHATEAU ? (lumiere ? "CHCHATT.BIN" : "CHCHATS.BIN") :
 		p.sortie == SO_SORTIE_PUITS ? (souterrain_cle2() ? "CHPUITS.BIN" : "CHPUITC.BIN") : "CHARBRS.BIN";
+	if (!ecran)									// (mort, Echap : la liste noire montree est dans le module des souterrains,
+	{											//  que la plaine va recouvrir : celle du jeu a la place, sinon la VBL lit
+		static const u16 noir[16] = { 0 };		//  une liste ecrasee et saute n'importe ou)
+		liste_noire[0] = 0;
+		liste_ecran(liste_noire, tas, noir);
+		montrer_liste(liste_noire);
+		attendre_vbl(1);
+	}
 	tas_pos = tas_marque;
 	finale = p.sortie == SO_SORTIE_FIN;			// (zone 10 : OBJFIN.BIN, palette PALPF)
 	const char *err = plaine_charger(ecran);
@@ -3506,6 +3515,7 @@ int AGT_EntryPoint()
 
 	machinestate.configure();
 #if MSTE16
+	mste_vitesse = MSTE16;						// (2 : 16 MHz sans cache ; 3 : avec)
 	liste_mste();								// Mega STE : 16 MHz et cache (AGT l'a mis a 8 MHz)
 #endif
 #if ECRANS

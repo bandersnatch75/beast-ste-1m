@@ -44,6 +44,7 @@ struct ovl_t									// fourni par le jeu
 	bool (*disque_attendre)();					// (version disquettes : src/fichier.h)
 	void (*clavier_suivi)();					// (src/clavier.s)
 	const u8 *mega_ste;							// (pas de ports joypad : src/joypad.h)
+	u16 *liste_tours;							// (comme liste_delai)
 };
 
 struct ovl_exports_t							// fourni par le module

@@ -19,6 +19,7 @@
 
 	.globl	_souter_composer
 	.globl	_liste_delai
+	.globl	_liste_tours
 	.globl	_souter_fin_segment
 
 ARGS	=	4+44
@@ -634,7 +635,8 @@ sl_ev:
 	add.l	d3,d1
 	move.l	#$48E7C080,(a0)+		; movem.l d0-d1/a0,-(sp)
 	move.l	#$41F88207,(a0)+		; lea $ffff8207.w,a0
-	move.w	#$7228,(a0)+			; moveq #40,d1
+	move.w	_liste_tours,(a0)		; moveq #tours,d1 (40)
+	or.w	#$7200,(a0)+
 	move.l	#$01080000,(a0)+		; .w: movep.w 0(a0),d0
 	move.w	#$0C40,(a0)+			; cmp.w #cible,d0
 	move.w	d1,(a0)+

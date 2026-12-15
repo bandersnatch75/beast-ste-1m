@@ -39,6 +39,8 @@
 	.globl	_vbl_texte
 	.globl	_vbl_cmd
 	.globl	_liste_delai
+	.globl	_liste_tours
+	.globl	_mste_vitesse
 	.globl	_liste_mste
 	.globl	_bMegaSTE			; (AGT, sys.s : cookie _MCH = $00010010)
 
@@ -119,17 +121,63 @@ _liste_rien:
 	bclr	#0,$fffffa0f.w
 	rte
 
-; Mega STE (appelee apres SYS_Configure d'AGT, qui le met a 8 MHz) : 16 MHz et cache ; l'attente des entrees de
-; liste se termine alors trop tot (moitie droite de la ligne precedente aux nouvelles couleurs) : chaque entree attend
-; ensuite LISTE_DELAI_MSTE tours de dbra (_liste_delai : immediat du moveq, 0 = pas d'attente).
-; Images figees identiques au STE pour 36 a 50 tours sous Hatari (Mega STE 16 MHz) : 43 au milieu.
-LISTE_DELAI_MSTE	=	43
+; Mega STE (appelee apres SYS_Configure d'AGT, qui le met a 8 MHz) : 16 MHz et cache (_mste_vitesse ; bit 1 : 16 MHz,
+; bit 0 : cache, mesure par MSTEST.PRG sur la vraie machine). L'attente des entrees de liste lit le compteur video :
+; elle ne depend pas de la vitesse ; seulement plus de tours au plus (ils passent plus vite). Hatari (2.6.1), a 16 MHz,
+; lit la position dans la ligne en cycles a 16 MHz sans la convertir (video.c, Video_CalculateAddress) : fin de ligne
+; vue a la moitie de la ligne. compteur_faux le mesure (part des lectures egales a la precedente, en haut de l'image :
+; 38 % en vrai, ~68 % sous Hatari) et chaque entree attend alors LISTE_DELAI_HATARI tours de plus (36 a 50 justes).
+LISTE_DELAI_HATARI	=	43
 _liste_mste:
 	tst.b	_bMegaSTE
 	beq.s	.f
-	move.b	#3,$ffff8e21.w			; bit 0 : 16 MHz, bit 1 : cache
-	move.w	#LISTE_DELAI_MSTE,_liste_delai
+	move.b	_mste_vitesse,$ffff8e21.w
+	move.w	#80,_liste_tours
+	movem.l	d2-d4,-(sp)
+	bsr.s	compteur_faux
+	movem.l	(sp)+,d2-d4
+	beq.s	.f
+	move.w	#LISTE_DELAI_HATARI,_liste_delai
 .f:	rts
+
+; Z = 0 : compteur faux. 300 lectures (~14 lignes) des le debut de l'affichage, interruptions coupees
+compteur_faux:
+	move.w	sr,-(sp)
+	or.w	#$0700,sr
+	lea	$ffff8207.w,a0
+	moveq	#8,d4				; essais
+.essai:	moveq	#0,d2				; 1. compteur immobile 60 lectures de suite (hors de l'affichage)
+	move.w	#20000,d3
+.fixe:	movep.w	0(a0),d0
+	cmp.w	d1,d0
+	beq.s	.egal
+	move.w	d0,d1
+	moveq	#0,d2
+.egal:	addq.w	#1,d2
+	cmp.w	#60,d2
+	dbcc	d3,.fixe
+	move.w	#40000,d3			; 2. puis il bouge
+.bouge:	movep.w	0(a0),d0
+	cmp.w	d1,d0
+	dbne	d3,.bouge
+	move.w	d0,d1
+	moveq	#0,d2				; 3. lectures egales a la precedente
+	move.w	#299,d3
+.lire:	movep.w	0(a0),d0
+	cmp.w	d1,d0
+	bne.s	.autre
+	addq.w	#1,d2
+.autre:	move.w	d0,d1
+	dbra	d3,.lire
+	cmp.w	#260,d2				; (recharge du compteur a la VBL, pas l'affichage : encore)
+	bcs.s	.ok
+	dbra	d4,.essai
+	moveq	#0,d2				; (jamais vu : compteur suppose juste)
+.ok:	move.w	(sp)+,sr
+	cmp.w	#165,d2				; plus de 55 % : faux
+	scc	d0
+	tst.b	d0
+	rts
 
 ; arret (avant de rendre la machine)
 _liste_arret:
@@ -139,6 +187,8 @@ _liste_arret:
 	rts
 
 	.data
+_mste_vitesse:	dc.b	3,0
+_liste_tours:	dc.w	40			; attente d'une entree : tours au plus (moveq : 127 au plus)
 _liste_rythme:	dc.w	2			; VBL au moins par image (Quality : 2)
 
 	.bss

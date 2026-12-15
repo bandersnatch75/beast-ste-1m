@@ -1,6 +1,6 @@
 ==============================================================================
           SHADOW OF THE BEAST - Atari STE port, 1 MB floppy version
-                              version 0.5
+                              version 0.5.1
 ==============================================================================
 
 A personal, non-distributed port of Shadow of the Beast (Amiga, Psygnosis /
