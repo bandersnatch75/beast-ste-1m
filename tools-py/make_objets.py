@@ -298,9 +298,9 @@ def hud(imgs, cst):
 def welcome(imgs, cst):
     etat, y0, y1, x0, x1, num = ma.WELCOME
     mots, alpha = ma.sprite_crop(etat, y0, y1, x0, x1, num)
-    # ses lignes ont une place rouge (make_plaine.py, WELCOME_ROUGE, le rouge du "IN" du puits) : le
-    # degrade rouge du message en rouge et noir (les gris du ciel le delaveraient)
-    places = {0: 0, mp.PLACES['welcome']: mp.WELCOME_ROUGE}
+    # ses lignes ont une place rouge (make_plaine.py, WELCOME_ROUGE) : tout le message dans cette place ; plaine.cpp
+    # (message_degrade) y met le degrade de l'original, une couleur toutes les deux lignes
+    places = {mp.PLACES['welcome']: mp.WELCOME_ROUGE}
     cst["OB_WELCOME"] = imgs.ajouter_couleurs(mots, alpha, places)
     cst["WELCOME_X"], cst["WELCOME_Y"] = ma.WELCOME_X if hasattr(ma, "WELCOME_X") else x0 + 16, y0
     # "IT OPENS" (porte de l'arbre-maison, etat maison1) : meme place, memes couleurs
@@ -531,6 +531,17 @@ def creatures(imgs, cst):
                     pl[TORCHE_PLACE] = TORCHE_JAUNE
                 vz.append(imgs.ajouter_couleurs_z(mots, alpha, pl))
             rangs.append(imgs.ajouter_indices(vz, alpha))
+            continue
+        if not FIN and coul[:3] == (0xC00, 0x900, 0x600) and z_premiere <= 1:
+            # panneau "IN" des portes : rouge aussi sur ses lignes au-dessus de 97 : place 7 (plaine.cpp, PANNEAU_LIGNE)
+            mots, alpha = np.array(pal, np.int32)[ind], ind > 0
+            vs = {}
+            for k_z in (zs if zs is not None else range(len(imgs.zones))):
+                pl = dict(imgs.zones[k_z][2])
+                if k_z == 1:
+                    pl[7] = mp.WELCOME_ROUGE
+                vs[k_z] = imgs.ajouter_couleurs_z(mots, alpha, pl)
+            rangs.append(imgs.ajouter_indices([vs[min(vs, key=lambda q: abs(q - k))] for k in range(len(imgs.zones))], alpha))
             continue
         if coul == coul_light:
             # "LIGHT!" (rouges sombres 800/600/400 ; lignes 82-92) : en rouge et noir comme WELCOME et le "IN" de

@@ -259,7 +259,6 @@ fv_debut:
 .ver:	add.l	d7,a2				; a2 = version s
 	moveq	#0,d3				; d3 = 2 x plan
 .plan:	move.w	#39,22(a6)			; $8a36 : mots par ligne
-	move.w	d5,24(a6)			; $8a38 : lignes
 	lea	(a0,d3.w),a3
 	move.l	a3,4(a6)			; $8a24 : source
 	lea	(a2,d3.w),a3
@@ -268,10 +267,14 @@ fv_debut:
 	sub.w	d4,d0
 	or.w	#$80,d0				; lecture d'avance (FXSR) + decalage 16 - s
 	move.b	d0,29(a6)			; $8a3d
-	move.b	#$80,28(a6)			; $8a3c : depart (sans HOG)
-.att:	bset.b	#7,28(a6)			; relance (le bus revient au Blitter) jusqu'a la fin
+	move.w	d5,d2				; ligne par ligne, bus garde (HOG ; ~320 cycles : les interruptions passent
+	subq.w	#1,d2				;  entre deux) ; les adresses continuent. Avant le 2026-12-15 : tout le plan
+	lea	24(a6),a4			;  sans HOG, relance par bset : plans decales sur de vrais STE et Mega STE
+	moveq	#1,d0
+.lig:	move.w	d0,(a4)				; $8a38 : une ligne
+	move.b	#$c0,4(a4)			; $8a3c : depart
 	nop
-	bne.s	.att
+	dbra	d2,.lig
 	addq.w	#2,d3
 	cmp.w	#8,d3
 	bne.s	.plan

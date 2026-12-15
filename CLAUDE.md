@@ -57,6 +57,8 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
   ; sons a mi-frequence `tools-py/son_demi.py`) ; `lire_fichier` (`src/fichier.h`) et `lzm_depack` (`src/lzm.s`).
 - Son (`docs/son-ste.md`, `src/son.s`) : `SONTEST.PRG`, `SONTEST6`/`B`/`D`/`E`/`L`/`M`/`X`, `SONTESTQ`/`S`/`V` (banques
   1 Mo des souterrains).
+- Clavier : `src/clavier.s` (interruption de l'ACIA a nous, installee apres celle d'AGT : octets perdus, `$16` ; repris de
+  beast-ste). Le Mega STE n'a pas de ports joypad (`src/joypad.h` : pas lus) ; essai : `BEAST1PZ` (registres lus a 0).
 - **Mega STE** : 8 MHz sans cache, comme AGT le laisse (`MSTE16` = 0 par defaut depuis le 2026-10-30 : echec sur un
   vrai Mega STE, docs/tests-materiel.md ; `-DMSTE16=1` : 16 MHz avec le cache, `liste_mste`, src/liste.s), intro par une
   routine a part (`pc6_timera_mste`) ; `MACHINE=megaste TOS=206` (+ `HATARI_EXTRA="--cpuclock 16"` pour 16 MHz).

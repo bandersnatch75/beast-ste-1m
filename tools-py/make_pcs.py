@@ -23,7 +23,6 @@ LARGEUR = XMAX - XMIN                    # 408
 LIGNES_MAX = 199                         # zone normale de l'ecran (src/pcs.s, HAUT_OUVERT = 0)
 X_FENETRE = 40                           # pixel de l image au bord gauche de la fenetre normale (x ecran 48, mesure)
 T_FIN = {6: 357, 7: 361, 8: 385, 9: 389, 10: 405, 11: 409}
-POIDS = np.array([3.0, 4.0, 2.0])        # importance des composantes (R, V, B)
 
 
 def x0(c):
@@ -52,91 +51,123 @@ VID = {v: i for i, v in enumerate(VARS)}
 A = np.array([[VID[variable(c, x)] for c in range(16)] for x in range(XMIN, XMAX)])
 
 
+# convertir_exact : autour d'un changement, la couleur qui change ne sert pas (position des changements sur un vrai Mega STE :
+# ~2 pixels plus tot que sous Hatari, vu le 2026-12-15). AX = A, ou GARDE : indice interdit a ce x. La couleur 0 (noire
+# partout) et les autres changements vers la meme variable n'en ont pas besoin.
+GARDE = len(VARS)
+GARDE_AVANT, GARDE_APRES = 4, 2          # pixels avant le changement mesure sous Hatari, pixels a partir de lui
+AX = A.copy()
+for _c in range(1, 16):
+    for _x in range(1, LARGEUR):
+        if A[_x, _c] != A[_x - 1, _c]:
+            AX[max(0, _x - GARDE_AVANT):_x + GARDE_APRES, _c] = GARDE
+
+
+# Tout est en entiers (valeurs en 1/16 de niveau 0-255) : meme resultat ici et sur le STE (INSTALL.PRG, docs/byod-ste.md)
+UN = 16                                  # unites par niveau 0-255
+NIV = 17 * UN                            # entre deux niveaux du STE
+ITER_DEPART, ITER = 3, 4                 # k-moyennes simples, puis contraintes (ligne par ligne)
+MIN_T, MAX_T = -64 * UN, 320 * UN
+POIDS_I = (3, 4, 2)
+
+
 def niveau(v):
-    """Composantes 0-255 -> niveaux STE 0-15 (puis 0-255)."""
-    return np.clip(np.round(v / 17.0), 0, 15) * 17.0
+    """Composantes en unites -> niveaux STE (0-15) en unites."""
+    return np.clip((v + NIV // 2) // NIV, 0, 15) * NIV
 
 
 def ste(rgb):
-    """(r, v, b) en niveaux 0-255 multiples de 17 -> mot de couleur du STE (bit de poids faible en bit 3)."""
+    """(r, v, b) en unites, multiples de NIV -> mot de couleur du STE (bit de poids faible en bit 3)."""
     m = 0
     for k, sh in zip(rgb, (8, 4, 0)):
-        n = int(round(k / 17.0))
+        n = int(k) // NIV
         m |= (((n & 1) << 3) | (n >> 1)) << sh
     return m
 
 
-def convertir(img, iters=8, diffusion=0.85):
+def distances(cible, vx):
+    """cible [..., 3], vx [..., 3] -> somme des carres ponderes, sur des ecarts en niveaux 0-255 (table sur le STE)."""
+    e = (cible - vx) >> 4
+    return (e[..., 0] ** 2) * POIDS_I[0] + (e[..., 1] ** 2) * POIDS_I[1] + (e[..., 2] ** 2) * POIDS_I[2]
+
+
+def moyenne(lignes):
+    """Moyenne entiere (arrondie) de valeurs >= MIN_T."""
+    n = len(lignes)
+    return ((lignes - MIN_T).sum(0) + n // 2) // n + MIN_T
+
+
+VALS = None  # (liste : valeurs finales des variables de chaque ligne, multiples de NIV ; la recette d'INSTALL.PRG les donne au
+# moteur pour le tableau des disques : il ne fait plus que le dernier passage, recette_ste.py intro)
+DEPART = np.array([x * (LARGEUR - 1) // 15 for x in range(16)])  # pixels de depart des k-moyennes
+# domaine de chaque variable : les x de la ligne ou une couleur la prend (un seul intervalle)
+DOM = [np.nonzero((A == i).any(1))[0] for i in range(len(VARS))]
+
+
+def convertir(img):
     """img : tableau (N, 408, 3) en 0-255 (pixels x ecran 8-415). -> (image, bch, cch) en octets."""
     n = img.shape[0]
     assert n <= LIGNES_MAX and img.shape[1] == LARGEUR
-    src = img.astype(np.float64)
-    err = np.zeros((n + 1, LARGEUR + 2, 3))
+    src = img.astype(np.int32) * UN
+    err = np.zeros((n + 1, LARGEUR + 2, 3), np.int32)
     fixe = {}                                    # valeurs fixees par la ligne precedente (Q, C 6-11)
     for c in range(6):
-        fixe[('Q', c)] = np.zeros(3)             # ligne 0 : noir avant X0
+        fixe[('Q', c)] = np.zeros(3, np.int32)   # ligne 0 : noir avant X0
     idx_tout = np.zeros((n, LARGEUR), np.uint8)
     bch = np.zeros((n, 3, 14), np.uint16)
     cch = np.zeros((n + 1, 10), np.uint16)       # couleurs 6-15
+    xs = np.arange(LARGEUR)
     for y in range(n):
-        cible = src[y] + err[y, 1:-1]
-        cible = np.clip(cible, -64, 320)
-        val = np.zeros((len(VARS), 3))
+        cible = np.clip(src[y] + err[y, 1:-1], MIN_T, MAX_T)
+        val = np.zeros((len(VARS), 3), np.int32)
         libre = np.ones(len(VARS), bool)
-        fixe[('P', 0, 0)] = fixe[('P', 2, 0)] = np.zeros(3)   # couleur 0 : noire a gauche (x < 8, hors de l'image)
+        fixe[('P', 0, 0)] = fixe[('P', 2, 0)] = np.zeros(3, np.int32)   # couleur 0 : noire a gauche (x < 8, hors de l'image)
         for v, c in fixe.items():
             if v not in VID:                     # (couleur 0 : palette 0 des x = 5)
                 continue
             val[VID[v]] = c
             libre[VID[v]] = False
         # depart : k-moyennes simples des pixels de la ligne (16 centres), une par couleur
-        cent = cible[np.linspace(0, LARGEUR - 1, 16).astype(int)].copy()
-        for _ in range(4):
-            d = (((cible[:, None, :] - cent[None, :, :]) ** 2) * POIDS).sum(2)
-            k = d.argmin(1)
+        cent = cible[DEPART].copy()
+        for _ in range(ITER_DEPART):
+            k = distances(cible[:, None, :], cent[None, :, :]).argmin(1)
             for j in range(16):
-                if (k == j).any():
-                    cent[j] = cible[k == j].mean(0)
+                m = k == j
+                if m.any():
+                    cent[j] = moyenne(cible[m])
         for i, v in enumerate(VARS):
             if libre[i]:
-                c = v[-1]
-                val[i] = cent[c]
+                val[i] = cent[v[-1]]
         # k-moyennes contraintes
-        for it in range(iters):
-            vx = val[A]                          # (408, 16, 3)
-            d = (((cible[:, None, :] - vx) ** 2) * POIDS).sum(2)
+        for _ in range(ITER):
+            d = distances(cible[:, None, :], val[A])
             k = d.argmin(1)
-            pris = A[np.arange(LARGEUR), k]
-            pire = d[np.arange(LARGEUR), k]
+            pris = A[xs, k]
+            pire = d[xs, k]
             for i in np.nonzero(libre)[0]:
                 m = pris == i
                 if m.any():
-                    val[i] = cible[m].mean(0)
-                else:                            # inutilisee : le pixel le plus mal servi de son domaine
-                    dom = (A == i).any(1)
-                    if dom.any():
-                        xs = np.nonzero(dom)[0]
-                        x = xs[pire[xs].argmax()]
-                        val[i] = cible[x]
-                        pire[x] = 0
+                    val[i] = moyenne(cible[m])
+                elif len(DOM[i]):                # inutilisee : le pixel le plus mal servi de son domaine
+                    x = DOM[i][pire[DOM[i]].argmax()]
+                    val[i] = cible[x]
+                    pire[x] = 0
         val[libre] = niveau(val[libre])
+        if VALS is not None:
+            VALS.append(val.copy())
         # choix des pixels avec diffusion d'erreur
         vx = val[A]
-        e = err[y].copy()
         idx = np.zeros(LARGEUR, np.uint8)
-        ligne = src[y].copy()
-        report = np.zeros(3)
+        report = np.zeros(3, np.int32)
         for x in range(LARGEUR):
-            t = ligne[x] + err[y, x + 1] + report
-            t = np.clip(t, -64, 320)
-            d = (((t - vx[x]) ** 2) * POIDS).sum(1)
-            j = int(d.argmin())
+            t = np.clip(src[y, x] + err[y, x + 1] + report, MIN_T, MAX_T)
+            j = int(distances(t, vx[x]).argmin())
             idx[x] = j
-            q = (t - vx[x, j]) * diffusion
-            report = q * 7 / 16
-            err[y + 1, x] += q * 3 / 16
-            err[y + 1, x + 1] += q * 5 / 16
-            err[y + 1, x + 2] += q / 16
+            q = ((t - vx[x, j]) * 27) >> 5
+            report = (q * 7) >> 4
+            err[y + 1, x] += (q * 3) >> 4
+            err[y + 1, x + 1] += (q * 5) >> 4
+            err[y + 1, x + 2] += q >> 4
         idx_tout[y] = idx
         # palettes de la ligne
         for p in range(3):
@@ -148,8 +179,12 @@ def convertir(img, iters=8, diffusion=0.85):
             cch[y + 1, c - 6] = ste(val[VID[('N', c)]])
         fixe = {('Q', c): val[VID[('P', 2, c)]] for c in range(6)}
         fixe.update({('C', c): val[VID[('N', c)]] for c in range(6, 12)})
-        del e
-    # image : 160 octets, puis 224 octets par ligne (26 groupes de 4 plans), N + 2 lignes
+    return _image(idx_tout), bch.astype(">u2").tobytes(), cch.astype(">u2").tobytes()
+
+
+def _image(idx_tout):
+    """Indices [N, 408] -> image : 160 octets, puis 224 octets par ligne (26 groupes de 4 plans), N + 2 lignes."""
+    n = idx_tout.shape[0]
     image = np.zeros(160 + 224 * (n + 2), np.uint8)
     for y in range(n):
         pix = np.zeros(416, np.uint8)
@@ -158,11 +193,81 @@ def convertir(img, iters=8, diffusion=0.85):
         bits = (g[..., None] >> np.arange(4)) & 1                       # [groupe][pixel][plan]
         mots = (bits * (1 << np.arange(15, -1, -1))[None, :, None]).sum(1)  # [groupe][plan]
         image[160 + 224 * y:160 + 224 * y + 208] = np.frombuffer(mots.astype(">u2").tobytes(), np.uint8)
-    return image.tobytes(), bch.astype(">u2").tobytes(), cch.astype(">u2").tobytes()
+    return image.tobytes()
 
 
-def ecrire(chemin, img):
-    image, bch, cch = convertir(img)
+def convertir_exact(img):
+    """Image dont les couleurs existent sur le STE (composantes n x 17 : les images de 32 couleurs de l'Amiga, 12 bits comme
+    le STE) : chaque couleur d'une ligne prend une variable libre, en un seul passage, sans moyenne ni diffusion d'erreur (un
+    calcul de quelques secondes sur le STE, op_pcsx). Plus de place : la couleur disponible la plus proche. -> (image, bch, cch)"""
+    n = img.shape[0]
+    assert n <= LIGNES_MAX and img.shape[1] == LARGEUR and not (img % 17).any()
+    niv = img.astype(np.int32) // 17
+    code = (niv[..., 0] << 8) | (niv[..., 1] << 4) | niv[..., 2]
+    fin = [int(d[-1]) if len(d) else -1 for d in DOM]
+    a = AX.tolist()
+    fixe = {('Q', c): 0 for c in range(6)}
+    idx_tout = np.zeros((n, LARGEUR), np.uint8)
+    bch = np.zeros((n, 3, 14), np.uint16)
+    cch = np.zeros((n + 1, 10), np.uint16)
+
+    def mot(c):
+        return ste((((c >> 8) & 15) * NIV, ((c >> 4) & 15) * NIV, (c & 15) * NIV))
+
+    def dist(u, v):
+        dr, dv, db = (u >> 8) - (v >> 8), ((u >> 4) & 15) - ((v >> 4) & 15), (u & 15) - (v & 15)
+        return POIDS_I[0] * dr * dr + POIDS_I[1] * dv * dv + POIDS_I[2] * db * db
+
+    for y in range(n):
+        ligne = code[y].tolist()
+        val = [-1] * len(VARS)                   # -1 : libre
+        # couleur 0 noire partout (3 palettes) : sur un vrai Mega STE, les palettes changent ~2 pixels plus tot que sous
+        # Hatari (2026-12-15) ; une autre couleur 0 au milieu faisait une colonne de points a x = 115-116 dans le noir
+        fixe[('P', 0, 0)] = fixe[('P', 1, 0)] = fixe[('P', 2, 0)] = 0
+        for v, c in fixe.items():
+            if v in VID:
+                val[VID[v]] = c
+        val.append(0x4000)                       # GARDE : jamais egale, jamais libre, toujours la plus lointaine
+        for x, c in enumerate(ligne):
+            vars_x = a[x]
+            for j in range(16):
+                if val[vars_x[j]] == c:
+                    idx_tout[y, x] = j
+                    break
+            else:
+                k = LARGEUR - 1                  # sa derniere utilisation dans la ligne
+                while ligne[k] != c:
+                    k -= 1
+                bien, loin = -1, -1              # la plus courte qui tient jusque-la ; sinon la plus longue
+                for j in range(16):
+                    i = vars_x[j]
+                    if val[i] != -1:
+                        continue
+                    if fin[i] >= k and (bien < 0 or fin[i] < fin[vars_x[bien]]):
+                        bien = j
+                    if loin < 0 or fin[i] > fin[vars_x[loin]]:
+                        loin = j
+                j = bien if bien >= 0 else loin
+                if j >= 0:
+                    val[vars_x[j]] = c
+                else:                            # plus de place : la plus proche (la premiere des ex aequo)
+                    j = min(range(16), key=lambda m: dist(c, val[vars_x[m]]))
+                idx_tout[y, x] = j
+        val = [0 if v < 0 else v for v in val]
+        for p in range(3):
+            for c in range(14):
+                bch[y, p, c] = mot(val[VID[('P', p, c)]])
+        for c in range(6, 16):
+            cch[y, c - 6] = mot(val[VID[('C', c)]])
+        for c in range(6, 12):
+            cch[y + 1, c - 6] = mot(val[VID[('N', c)]])
+        fixe = {('Q', c): val[VID[('P', 2, c)]] for c in range(6)}
+        fixe.update({('C', c): val[VID[('N', c)]] for c in range(6, 12)})
+    return _image(idx_tout), bch.astype(">u2").tobytes(), cch.astype(">u2").tobytes()
+
+
+def ecrire(chemin, img, exact=False):
+    image, bch, cch = convertir_exact(img) if exact else convertir(img)
     with open(chemin, "wb") as f:
         f.write(b"PCS1" + struct.pack(">HH", img.shape[0], 0))
         f.write(image)

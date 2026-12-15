@@ -89,7 +89,7 @@ def main():
     for nom in noms:
         img = source(nom)
         chemin = os.path.join(sortie, FICHIERS[nom])
-        make_pcs.ecrire(chemin, img)
+        make_pcs.ecrire(chemin, img, exact=nom != "tableau")  # (32 couleurs de l'Amiga : telles quelles sur le STE ; comme beast-ste)
         if os.environ.get("APERCU"):
             Image.fromarray(img).save(os.path.join(sortie, f"{nom}_src.png"))
             Image.fromarray(make_pcs.rendu(chemin)[:, make_pcs.XMIN:]).save(os.path.join(sortie, f"{nom}_pcs.png"))

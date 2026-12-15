@@ -1,5 +1,18 @@
 # Tests sur vrai materiel (a faire ; Hatari ne garantit pas tout)
 
+## Mega STE (retour du 2026-12-15 sur la version 4 Mo, meme code ici ; corrections portees de beast-ste)
+- **Retour au bureau** (2026-12-15) : Mega STE au bureau a 16 MHz et cache, jouer, quitter : le bureau doit rester a 16 MHz (AGT le laissait a 8) ; souris, couleurs, resolution comme avant.
+- **Rouges des messages** (2026-12-15) : "IN" devant la porte de l'arbre et le puits tout rouge (haut des lettres violet avant) ; WELCOME et IT OPENS en degrade de rouges, sans noir, comme l'original ; pas de ligne qui tremble autour du message.
+- **Titre bloque** ("STORY", Espace sans effet) : le Mega STE n'a pas de ports joypad, lus appuyes ; plus lus (src/joypad.h ;
+  essai sous Hatari : `BEAST1PZ`). **A verifier** : titre sur NORMAL, fleches, 1-3, Espace, puis la partie et les souterrains.
+- **Clavier** : src/clavier.s remplace l'interruption d'AGT (muette apres un octet perdu, ex. pendant une lecture de
+  disquette). **A verifier** : taper et bouger le joystick pendant les chargements ; rien ne reste enfonce ni bloque.
+- **Intro** : colonne de points a gauche de l'image Psygnosis ; images insensibles a la position des changements de palette
+  (make_pcs.py repris de beast-ste, couleurs exactes). **A verifier**.
+- **Fond de la foret de gauche et de la droite** (versions decalees calculees en jeu par le Blitter, `fond_version_une`) : le bus
+  partage decalait les plans sur de vraies machines (4 Mo, 2026-12-15) ; bus garde (HOG), ligne par ligne. **A verifier** :
+  FVTEST.PRG du kit 4 Mo (passes "HOG" : 0), puis la foret.
+
 ## Ecrans du jeu complet (BEASTSTE.PRG, docs/ecrans-ste.md)
 - **PhotoChrome (intro)** : bordures haute, gauche et droite ouvertes (module de dml, code au cycle pres),
   sur STE et Mega STE (routine a part pour le Mega STE : un nop de moins avant le depart du Blitter, `pc6_timera_mste` ;
