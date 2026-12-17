@@ -454,6 +454,135 @@ _herbe_blit:
 .hfin:	movem.l	(sp)+,d2-d7/a2-a6
 	rts
 
+; --------------------------------------------------------------
+; void herbe_2p_blit(u8 *dst, const u8 *src, long lignes, long s) : (MUR2P) comme herbe_blit pour l'herbe en 2 plans :
+; source de 2 plans (42 groupes de 4 octets par ligne), plans 0-1 du ruban (plans 2-3, le mur : laisses) ; un plan a la
+; fois, HOG une ligne par transfert (les adresses du Blitter avancent seules d'une ligne a l'autre)
+; --------------------------------------------------------------
+H2_SRC_PAS	=	42*4
+	.globl	_herbe_2p_blit
+_herbe_2p_blit:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.l	ARGS(sp),a1			; a1 = destination
+	move.l	ARGS+4(sp),a0			; a0 = source
+	move.l	ARGS+8(sp),d5			; d5 = lignes
+	beq	h2b_fin
+	move.l	ARGS+12(sp),d4			; d4 = s
+	lea	$ffff8a20.w,a6
+	move.w	#4,(a6)				; pas source (un groupe de 2 plans)
+	moveq	#-1,d0
+	move.w	d0,8(a6)			; masques de fin
+	move.w	d0,10(a6)
+	move.w	d0,12(a6)
+	move.w	#8,14(a6)			; pas destination
+	move.w	#RUBAN_LIGNE-((NG_FEN-1)*8),16(a6)
+	move.w	#$0203,26(a6)			; copie
+	move.w	#NG_FEN,22(a6)
+	tst.w	d4
+	bne.s	h2b_dec
+	move.w	#H2_SRC_PAS-((NG_FEN-1)*4),2(a6)	; s = 0 : 21 lectures par ligne
+	moveq	#0,d1
+	bra.s	h2b_go
+h2b_dec:
+	move.w	#H2_SRC_PAS-(NG_FEN*4),2(a6)	; lecture d'avance (FXSR) : 22 lectures
+	moveq	#16,d1
+	sub.w	d4,d1
+	or.w	#$80,d1
+h2b_go:	move.b	d1,29(a6)
+	lea	24(a6),a4			; nombre de lignes
+	lea	28(a6),a5			; commande
+	subq.w	#1,d5
+	moveq	#1,d7				; plan 0, puis 1
+h2b_plan:
+	move.l	a0,4(a6)
+	move.l	a1,18(a6)
+	move.w	d5,d1
+h2b_ligne:
+	move.w	#1,(a4)
+	move.b	#$c0,(a5)			; HOG
+	dbra	d1,h2b_ligne
+	addq.l	#2,a0
+	addq.l	#2,a1
+	dbra	d7,h2b_plan
+h2b_fin:
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; --------------------------------------------------------------
+; void fond_2p_runs(const run2p_t *r, long n) : (PP2P, essai) comme herbe_2p_blit pour n suites de lignes (run2p_t :
+; l destination, l source, w lignes, w decalage 0-15) : plans 0-1 du fond sous les arbres (plans 2-3, laisses)
+; --------------------------------------------------------------
+	.globl	_fond_2p_runs
+_fond_2p_runs:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.l	ARGS(sp),a3			; a3 = suites
+	move.l	ARGS+4(sp),d6
+	subq.w	#1,d6
+	bmi	f2r_fin
+	lea	$ffff8a20.w,a6
+	move.w	#4,(a6)				; pas source (un groupe de 2 plans)
+	moveq	#-1,d0
+	move.w	d0,8(a6)			; masques de fin
+	move.w	d0,10(a6)
+	move.w	d0,12(a6)
+	move.w	#8,14(a6)			; pas destination
+	move.w	#RUBAN_LIGNE-((NG_FEN-1)*8),16(a6)
+	move.w	#$0203,26(a6)			; copie
+	move.w	#NG_FEN,22(a6)
+	lea	24(a6),a4			; nombre de lignes
+	lea	28(a6),a5			; commande
+	moveq	#1,d2
+	move.b	#$c0,d3				; HOG
+f2r_suite:
+	move.l	(a3)+,a1			; destination
+	move.l	(a3)+,a0			; source
+	move.w	(a3)+,d5			; lignes
+	subq.w	#1,d5
+	move.w	(a3)+,d4			; decalage
+	bne.s	f2r_dec
+	move.w	#H2_SRC_PAS-((NG_FEN-1)*4),2(a6)	; 0 : 21 lectures par ligne
+	moveq	#0,d1
+	bra.s	f2r_go
+f2r_dec:
+	move.w	#H2_SRC_PAS-(NG_FEN*4),2(a6)	; lecture d'avance (FXSR) : 22 lectures
+	moveq	#16,d1
+	sub.w	d4,d1
+	or.w	#$80,d1
+f2r_go:	move.b	d1,29(a6)
+	moveq	#1,d7				; plan 0, puis 1
+f2r_plan:
+	move.l	a0,4(a6)
+	move.l	a1,18(a6)
+	move.w	d5,d1
+	move.w	d5,d0				; (par paquets de 4 lignes : la moitie du dbra et de ses attentes)
+	addq.w	#1,d0
+	lsr.w	#2,d0
+	beq.s	f2r_reste
+	subq.w	#1,d0
+f2r_quatre:
+	REPT	4
+	move.w	d2,(a4)
+	move.b	d3,(a5)
+	ENDR
+	dbra	d0,f2r_quatre
+f2r_reste:
+	addq.w	#1,d1
+	and.w	#3,d1
+	beq.s	f2r_fait
+	subq.w	#1,d1
+f2r_ligne:
+	move.w	d2,(a4)
+	move.b	d3,(a5)
+	dbra	d1,f2r_ligne
+f2r_fait:
+	addq.l	#2,a0
+	addq.l	#2,a1
+	dbra	d7,f2r_plan
+	dbra	d6,f2r_suite
+f2r_fin:
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
 ; void boucle_etalon(long n) : n x dbra (12 cycles par tour sur le bus du ST) : mesure de la part
 ; du processeur prise par les interruptions (son, liste d'affichage)
 	.globl	_boucle_etalon

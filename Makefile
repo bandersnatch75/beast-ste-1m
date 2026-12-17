@@ -70,15 +70,17 @@ PLAINE_VAR := PLAINEFD PLAINEFV PLAINEFG PLAINEFS PLAINESJ PLAINEUJ PLAINESK PLA
 	PLAINEHP PLAINEHQ PLAINEHH PLAINEHI PLAINEHJ PLAINEHK PLAINEHL PLAINEHM PLAINEHN PLAINEHA PLAINEHB PLAINEHC \
 	PLAINEHD PLAINEHE PLAINEHF PLAINEHG PLAINEXO PLAINEUA PLAINEUB PLAINEUC PLAINEUD PLAINEUE PLAINEUF PLAINEUG \
 	PLAINEUH PLAINEUI PLAINEUJ PLAINEUK PLAINEUL PLAINEUM PLAINEUN PLAINEUO PLAINEUP PLAINEUQ PLAINESA PLAINESB \
-	PLAINESC PLAINESD PLAINESE PLAINESF PLAINESG PLAINESH PLAINESI
+	PLAINESC PLAINESD PLAINESE PLAINESF PLAINESG PLAINESH PLAINESI \
+	PLAINE2V PLAINE2A PLAINE2B PLAINE2C PLAINE2D PLAINE2E PLAINE2F PLAINE2G PLAINE2H PLAINE2I
 BEAST_VAR := BEAST1DE BEAST1DQ BEAST1DR BEAST1DT BEAST1DJ BEAST1DM BEAST1DP BEAST1ML BEAST1MU BEAST1MR BEAST1MQ BEAST1MG BEAST1MO \
 	BEAST1MN BEAST1MZ BEAST1MX BEAST1MY BEAST1MW BEAST1MV BEAST1MS BEAST1MF BEAST1MP BEASTZEG BEASTZUG BEASTZEH \
 	BEASTZUH BEASTZEA BEASTZEB BEASTZEC BEASTZED BEASTZEE BEASTZEF BEASTZUA BEASTZUB BEASTZUC BEASTZUD BEASTZUE \
-	BEASTZUF BEAST1MD BEAST1MH BEAST1MI BEAST1MC BEAST1MK BEAST1MT BEAST1MA BEAST1MM BEAST1M BEAST1MJ BEAST1PZ
+	BEASTZUF BEAST1MD BEAST1MH BEAST1MI BEAST1MC BEAST1MK BEAST1MT BEAST1MA BEAST1MM BEAST1M BEAST1MJ BEAST1PZ \
+	BEAST1A
 # ecrans de chargement (make_ecrans.py CHARG_ECRANS)
 CHARG_BIN := CHMARAIS.BIN CHPUITE.BIN CHPUITC.BIN CHPUITS.BIN CHARBRE.BIN CHARBRS.BIN CHCHATE.BIN CHCHATT.BIN CHCHATS.BIN CHJETS.BIN
 INTRO_PCS := PSY.PCS REFL.PCS TITRE.PCS		# (le tableau : TABL16.BIN, 16 couleurs)
-PROGS := $(BEAST_VAR:%=$(HD)/%.PRG) $(INTRO_PCS:%=$(HD)/%) $(HD)/CRANE.BIN $(HD)/TITREL.BIN $(CHARG_BIN:%=$(HD)/%) $(HD)/SONINTRO.COR $(HD)/SONFIN.BIN $(HD)/SONFIN.COR $(HD)/PCSCAL.PRG $(HD)/PCSCALM.PRG $(HD)/BENCHC.PRG $(PLAINE_VAR:%=$(HD)/%.PRG) $(HD)/SONTEST.PRG $(HD)/SONTEST6.PRG $(HD)/SONTESTL.PRG $(HD)/SONTESTM.PRG $(HD)/SONTESTX.PRG $(HD)/SONTESTB.PRG $(HD)/SONTESTD.PRG $(HD)/SONTESTE.PRG $(HD)/SONTESTQ.PRG $(HD)/SONTESTS.PRG $(HD)/SONTESTV.PRG $(HD)/SONPLAIN.BIN $(HD)/SONPL1M.BIN $(HD)/SONPU1M.BIN $(HD)/SONCH1M.BIN $(HD)/SONJE1M.BIN $(HD)/SONIN1M.BIN $(HD)/SONPLAIN.COR $(HD)/PLAIN1M.BIN $(HD)/PLAIN1MB.BIN $(HD)/SOUTER.OVL $(HD)/OBJ1M.BIN $(HD)/OBJ1M4.BIN $(HD)/OBJF1M.BIN $(HD)/OBJF1M4.BIN $(HD)/PLFIN1M.BIN $(HD)/FONDH1M.BIN $(HD)/DISQUE.BIN $(HD)/BEAST1M.D1 $(HD)/BEAST1M.D2 $(HD)/BEAST1M.D3 $(HD)/FELIC.BIN $(HD)/TABL16.BIN \
+PROGS := $(BEAST_VAR:%=$(HD)/%.PRG) $(INTRO_PCS:%=$(HD)/%) $(HD)/CRANE.BIN $(HD)/TITREL.BIN $(CHARG_BIN:%=$(HD)/%) $(HD)/SONINTRO.COR $(HD)/SONFIN.BIN $(HD)/SONFIN.COR $(HD)/PCSCAL.PRG $(HD)/PCSCALM.PRG $(HD)/BENCHC.PRG $(PLAINE_VAR:%=$(HD)/%.PRG) $(HD)/SONTEST.PRG $(HD)/SONTEST6.PRG $(HD)/SONTESTL.PRG $(HD)/SONTESTM.PRG $(HD)/SONTESTX.PRG $(HD)/SONTESTB.PRG $(HD)/SONTESTD.PRG $(HD)/SONTESTE.PRG $(HD)/SONTESTQ.PRG $(HD)/SONTESTS.PRG $(HD)/SONTESTV.PRG $(HD)/SONPLAIN.BIN $(HD)/SONPL1M.BIN $(HD)/SONPU1M.BIN $(HD)/SONCH1M.BIN $(HD)/SONJE1M.BIN $(HD)/SONIN1M.BIN $(HD)/SONPLAIN.COR $(HD)/PLAIN1M.BIN $(HD)/PLAIN1MB.BIN $(HD)/PLAIN2M.BIN $(HD)/PLAIN2MB.BIN $(HD)/PLFIN2M.BIN $(HD)/SOUTER.OVL $(HD)/OBJ1M.BIN $(HD)/OBJ1M4.BIN $(HD)/OBJF1M.BIN $(HD)/OBJF1M4.BIN $(HD)/PLFIN1M.BIN $(HD)/FONDH1M.BIN $(HD)/DISQUE.BIN $(HD)/BEAST1M.D1 $(HD)/BEAST1M.D2 $(HD)/BEAST1M.D3 $(HD)/FELIC.BIN $(HD)/TABL16.BIN \
 	$(HD)/SOUTR1M.BIN $(HD)/CHAT1M.BIN $(HD)/JET1M.BIN $(HD)/SONPUITS.COR $(HD)/SONCHAT.COR $(HD)/SONJET.COR
 
 all: $(PROGS)
@@ -145,7 +147,8 @@ disquettes: build/disquettes/BEAST1M1.ST
 build/disquettes/BEAST.PRG: $(HD)/BEAST1M.PRG tools-py/compacte_prg.py src/lzm.s build/lzm
 	@mkdir -p '$(@D)'
 	$(PY) tools-py/compacte_prg.py $< $@
-build/disquettes/BEAST1M1.ST: build/disquettes/BEAST.PRG tools-py/disquettes.py $(PROGS)
+build/disquettes/BEAST1M1.ST: build/disquettes/BEAST.PRG tools-py/disquettes.py $(PROGS) $(HD)/PLAIN2P.BIN $(HD)/OBJ2P1M.BIN \
+	$(HD)/OBJP0.BIN $(HD)/OBJP4.BIN $(HD)/PLFIN2P.BIN $(HD)/OBJF2P1M.BIN
 	$(PY) tools-py/disquettes.py build/disquettes:$(HD) build/disquettes
 $(HD)/DISQUE.BIN: build/data/DISQUE.BIN
 	cp $< $@
@@ -215,6 +218,41 @@ $(HD)/PLFIN1M.BIN: build/data/PLAINM8.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py plfin1m $< $@
 $(HD)/PLAIN1M.BIN: build/data/PLAINM8.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py plaine1m $< $@
+# essai -DMUR2P=1 : herbe et mur (lignes 175-199) en 2 + 2 plans (docs/version-1mo.md)
+build/data/MUR2P.BIN: build/data/PLAINM8.BIN tools-py/make_mur2p.py tools-py/make_plaine.py
+	$(PY) tools-py/make_mur2p.py $< $@
+$(HD)/PLAIN2M.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py plaine1m2 $< $@ build/data/MUR2P.BIN
+$(HD)/PLAIN2MB.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py plaine1mb2 $< $@ build/data/MUR2P.BIN
+$(HD)/PLFIN2M.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py plfin1m2 $< $@ build/data/MUR2P.BIN
+# jeu (-DPP2P=1) : tous les arbres en 2 + 2 plans, vraie parallaxe (docs/version-1mo.md) : palette et tuiles (make_pp2p.py),
+# objets dans cette palette (make_objets.py, PP2P=1 : memes rangs que OBJETS.BIN, verifies par objets2p.h et finale2p.h)
+build/data/PP2P.BIN: tools-py/make_pp2p.py tools-py/make_mur2p.py tools-py/make_plaine.py build/data/PLAINM8.BIN
+	$(PY) tools-py/make_pp2p.py build/data $@
+# (make 3.81 ne connait pas les cibles groupees "&:" : le .h fait avec le .BIN, en meme temps)
+build/data/objets2p.h: build/data/OBJ2P.BIN
+	touch $@
+build/data/finale2p.h: build/data/OBJF2P.BIN
+	touch $@
+build/data/OBJ2P.BIN: tools-py/make_objets.py tools-py/make_plaine.py build/data/PP2P.BIN build/data/objets.h
+	PP2P=1 $(PY) tools-py/make_objets.py build/data
+build/data/OBJF2P.BIN: tools-py/make_objets.py tools-py/make_plaine.py build/data/PP2P.BIN build/data/finale.h
+	PP2P=1 $(PY) tools-py/make_objets.py --finale build/data
+PP2P_VAR := $(basename $(notdir $(shell grep -l '^\#define PP2P 1' src/var/*.cpp)))
+arbres2p: $(patsubst %,$(HD)/%.PRG,$(filter PLAINEP%,$(PP2P_VAR)))
+all: $(PP2P_VAR:%=$(HD)/%.PRG) $(HD)/PLAIN2P.BIN $(HD)/OBJ2P1M.BIN $(HD)/PLFIN2P.BIN $(HD)/OBJF2P1M.BIN
+$(PP2P_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/plaine.cpp src/jeu.inl build/data/plaine.h build/data/objets.h build/data/objets2p.h build/data/finale2p.h
+$(HD)/PLAIN2P.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN build/data/PP2P.BIN tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py plaine1mp $< $@ build/data/MUR2P.BIN build/data/PP2P.BIN
+$(HD)/PLFIN2P.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN build/data/PP2P.BIN tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py plfin1mp $< $@ build/data/MUR2P.BIN build/data/PP2P.BIN
+$(HD)/OBJP0.BIN $(HD)/OBJP4.BIN: $(HD)/OBJ2P1M.BIN
+$(HD)/OBJ2P1M.BIN: build/data/OBJ2P.BIN build/data/objets.h tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py objets1mp $< $(HD)/OBJ2P1M.BIN
+$(HD)/OBJF2P1M.BIN: build/data/OBJF2P.BIN build/data/objets.h tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py objfin1m4 $< $@
 # (variantes sans bandeau, ENNEMIS 0 : le fond avec ses lignes 0-21)
 $(HD)/PLAIN1MB.BIN: build/data/PLAINM8.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py plaine1mb $< $@

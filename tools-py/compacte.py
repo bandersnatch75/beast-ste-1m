@@ -106,7 +106,66 @@ def reduire(d, nv):
 FOND_Y0 = 22                             # plaine1m : premiere ligne du fond gardee (BANDEAU, plaine.cpp)
 
 
-def plaine1m(d, fond_y0=FOND_Y0, finale=False):
+def herbe2p(v, lut):
+    """lignes 175-199 du fond (plans ST, [25][groupes][4 mots]) -> place -> valeur 1-3 (plans 0-1), plans 2-3 a zero."""
+    r = np.zeros_like(v)
+    for y in range(v.shape[0]):
+        for b in range(16):
+            place = sum((((v[y, :, p] >> b) & 1).astype(np.uint16) << p) for p in range(4))
+            val = lut[y][place].astype(np.uint16)
+            for p in range(2):
+                r[y, :, p] |= ((val >> p) & 1) << b
+    return r
+
+
+def arbres2p(blocs, pp, finale=False):
+    """(essai PP2P, docs/version-1mo.md) plaine1m avec MUR2P -> tous les arbres en 2 + 2 plans avec la vraie parallaxe.
+    pp : PP2P.BIN (make_pp2p.py). Fond des lignes 22-174 en plans 0-1 (FOND : 4 plans, pour l'affichage direct ;
+    bloc de plus : plans 0-1 seuls, 42 groupes par ligne, pour la recopie du Blitter), palette de ces lignes ; carte :
+    tuiles renumerotees, colonnes 474 et suivantes (zone 10) vides (finale : PLFIN2P.BIN, colonnes 461 et
+    suivantes seules, palette de la zone 10) ; TTYPES : [tuile] (decalage de la demi-tuile du groupe
+    0, du groupe 1) dans TDATA ; TDATA : demi-tuiles distinctes, [25 lignes] plans 2-3 (un mot long), la premiere vide."""
+    COLS = 474
+    h = struct.unpack(">12H", pp[:24])
+    y0, y1, nt, nc = h[0], h[1], h[2], h[11]
+    assert y0 == FOND_Y0 and y1 == 175
+    nl = y1 - y0
+    o = 24 + 2 * 32 * nl
+    fond = np.frombuffer(pp, ">u2", nl * 80, o).reshape(nl, 40, 2)
+    carte = np.frombuffer(pp, ">u2", nc * 7, o + 160 * nl).reshape(nc, 7).copy()
+    tuiles = np.frombuffer(pp, np.uint8, nt * 200, o + 160 * nl + 14 * nc).reshape(nt, 25, 2, 4)
+    if finale:
+        carte[:461] = 0
+    else:
+        carte[COLS:] = 0
+    op = 24 + (32 * nl if finale else 0)  # (palettes : la plaine, puis la zone 10)
+    f4 = np.zeros((nl, 40, 4), ">u2")
+    f4[:, :, :2] = fond
+    assert len(blocs[0]) == (200 - y0) * LIGNE
+    blocs[0] = f4.tobytes() + blocs[0][nl * LIGNE:]
+    blocs[5] = blocs[5][:32 * y0] + pp[op:op + 32 * nl] + blocs[5][32 * y1:]
+    demi, data, index, num = {bytes(100): 0}, bytearray(100), [(0, 0)], {0: 0}
+    for t in sorted({int(t) for t in carte.flat} - {0}):
+        e = []
+        for g in range(2):
+            b = tuiles[t, :, g].tobytes()
+            if b not in demi:
+                demi[b] = len(data)
+                data += b
+            e.append(demi[b])
+        num[t] = len(index)
+        index.append(tuple(e))
+    assert len(index) <= 344, len(index)         # (PL_MUR0 : les tableaux [PL_NTUILES] de plaine.cpp)
+    index += [(0, 0)] * (354 - len(index))
+    blocs[8] = np.vectorize(num.get)(carte).astype(">u2").tobytes()
+    blocs[3] = b"".join(struct.pack(">LL", *e) for e in index)
+    blocs[4] = bytes(data)
+    f42 = np.concatenate([fond, fond[:, 20:22]], 1).astype(">u2").tobytes()
+    blocs.append(struct.pack(">8H", *h[3:9], h[10], 0) + f42)  # (couleurs f des trios A et B, camera du trio B)
+    print(f"arbres2p : {len(num)} tuiles, {len(demi)} demi-tuiles ({len(data)} octets), fond {len(f42)} octets")
+
+
+def plaine1m(d, fond_y0=FOND_Y0, finale=False, mur2p=None, pp2p=None):
     """Fichier de la plaine compacte (versions 1-15 a zero) -> version 1 Mo (voir l'usage). finale : PLFIN1M.BIN, la
     zone 10 (les tuiles de ses colonnes, 461 et suivantes ; sa palette PALPF a la place de PAL)."""
     n = struct.unpack(">L", d[:4])[0] // 4
@@ -115,7 +174,7 @@ def plaine1m(d, fond_y0=FOND_Y0, finale=False):
     f = np.frombuffer(d[offs[0]:offs[1]], np.uint8).reshape(lignes, 16, LIGNE)
     blocs = [d[offs[k]:offs[k + 1]] for k in range(n)]
     blocs[0] = f[fond_y0:, 0].tobytes()   # (lignes 0-21 : sous le bandeau, jamais lues en jeu ; plaine.cpp, FOND_Y0)
-    if fond_y0 and not finale:           # (elles le sont sur l'ecran de titre : FONDH1M.BIN, lu avec lui, ecrans.inl)
+    if fond_y0 and not finale and not mur2p:           # (elles le sont sur l'ecran de titre : FONDH1M.BIN, lu avec lui, ecrans.inl)
         with open(os.path.join(SORTIE_DIR, "FONDH1M.BIN"), "wb") as f_:
             f_.write(lzm_flux(f[:fond_y0, 0].tobytes())[0])	# (compresse : 7 -> 2,4 Ko, place sur la disquette 1)
     blocs[6] = b""                       # CODE
@@ -168,6 +227,17 @@ def plaine1m(d, fond_y0=FOND_Y0, finale=False):
     h = f[175:, 0].reshape(25, 40, 8)    # herbe (lignes 175-199) : la version 0, 42 groupes par ligne (le motif de 20
     blocs.append(np.concatenate([h, h[:, 20:22]], 1).tobytes())  # groupes repete : lecture d'avance du Blitter)
     blocs.append(bytes(murrec))
+    if mur2p:                            # (essai MUR2P : herbe et mur en 2 + 2 plans, make_mur2p.py)
+        lut = np.frombuffer(mur2p[:400], np.uint8).reshape(25, 16)
+        pals, p23, pals10 = mur2p[400:1200], mur2p[1200:2880], mur2p[2880:3680]
+        v = f[175:, 0].reshape(25, 40, 8).copy().view(">u2").astype(np.uint16)
+        v2 = herbe2p(v, lut)
+        blocs[0] = blocs[0][:-25 * LIGNE] + v2.astype(">u2").tobytes()
+        blocs[5] = blocs[5][:175 * 32] + (pals10 if finale else pals) + blocs[5][200 * 32:]
+        blocs[-2] = np.concatenate([v2, v2[:, 20:22]], 1)[:, :, :2].astype(">u2").tobytes()  # (plans 0-1 seuls)
+        blocs[-1] = p23                  # plans 2-3 du mur : [21 lignes][20 groupes] mots longs
+    if pp2p:
+        arbres2p(blocs, pp2p, finale)
     n2 = len(blocs)
     off, res = 4 * n2, []
     for b in blocs:
@@ -365,8 +435,16 @@ def objets1m(d, une=2, prefixe="OBJZ"):
     if prefixe:
         zones = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "data", "objets_zones.bin"),
                      "rb").read()
+        if nb > len(zones):              # (OBJ2P.BIN : sans les images riches de la fin ; bloc LIBRE : seulement les
+            nb = len(zones)              #  couleurs de remplacement, [nombre de palettes][palette][3 mots])
+            rep = blocs[0] = rep[:28 * nb]
+            reps = blocs[9][4 * 6 * 2:]
+            blocs[9] = reps[:2 + 6 * struct.unpack(">H", reps[:2])[0]]
         assert len(zones) == nb
     else:
+        if n > 9:                        # (OBJF2P.BIN : bloc LIBRE, vide, pas lu en 1 Mo)
+            n = 9
+            del blocs[n:]
         zones = bytes([255]) * nb
     heros = set(range(cst["OB_HEROS"], cst["OB_HEROS"] + cst["OB_HEROS_NB"]))
     heros |= set(range(cst["OB_EXT"], cst["OB_EXT"] + cst["OB_EXT_NB"]))
@@ -469,6 +547,8 @@ def main():
     d = open(entree, "rb").read()
     if genre == "objets1m":
         d = objets1m(d)
+    elif genre == "objets1mp":           # (PP2P : OBJ2P.BIN, toutes les variantes)
+        d = objets1m(d, None, "OBJP")
     elif genre == "objets1m4":
         d = objets1m(d, None, "OBJW")
     elif genre == "objfin1m":            # OBJFIN.BIN (zone 10) -> OBJF1M.BIN ; objfin1m4 : toutes les variantes (comparaisons)
@@ -481,6 +561,12 @@ def main():
         d = plaine1m(compacter("plaine", d))
     elif genre == "plfin1m":
         d = plaine1m(compacter("plaine", d), finale=True)
+    elif genre in ("plaine1mp", "plfin1mp"):  # (arbres aussi ; 3e et 4e fichiers : MUR2P.BIN, PP2P.BIN ; plfin : zone 10)
+        d = plaine1m(compacter("plaine", d), finale=genre == "plfin1mp", mur2p=open(sys.argv[4], "rb").read(), pp2p=open(sys.argv[5], "rb").read())
+    elif genre == "plaine1mb2":
+        d = plaine1m(compacter("plaine", d), 0, mur2p=open(sys.argv[4], "rb").read())
+    elif genre in ("plaine1m2", "plfin1m2"):  # (essai : herbe et mur en 2 + 2 plans ; 3e fichier : MUR2P.BIN)
+        d = plaine1m(compacter("plaine", d), finale=genre == "plfin1m2", mur2p=open(sys.argv[4], "rb").read())
     elif genre == "plaine1mb":
         d = plaine1m(compacter("plaine", d), 0)
     elif genre == "plaine4":

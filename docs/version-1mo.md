@@ -589,3 +589,77 @@ objet_e a celles retournees) : 13 780 lignes, 0 difference, 0 dessin avec une va
 | (a droite, PLAINEFD) | 0,33 | 2,05 | 618 / 653 |
 Reste ~0,2 VBL par changement d'image : le retournement lui-meme (~30 cycles par octet, table de 256 octets) ; aller
 plus loin demanderait de la memoire (table de 128 Ko, ou un second tampon pour preparer l'image suivante).
+
+## Essai : herbe et mur en 2 + 2 plans (2026-12-17, `-DMUR2P=1`, defaut 0)
+Repris de beast-ste (`MUR2P`, docs/plaine-ste.md) : herbe dans les plans 0-1, mur dans les plans 2-3 (3 couleurs tramees
+au lieu de 7), priorite par la palette. Les arbres : essai suivant.
+- Donnees `PLAIN2M.BIN` / `PLFIN2M.BIN` (`compacte.py plaine1m2` / `plfin1m2`, depuis `MUR2P.BIN` de `make_mur2p.py`) : herbe,
+  mur et palettes deja convertis : rien a calculer au chargement ; plus de tuiles du mur (7 Ko), herbe en 2 plans (-4 Ko).
+- Mur : seules les colonnes qui entrent sont ecrites (`mur2p_colonnes`) ; le ruban du mur defile sur `MUR_ANNEAU` = 84 groupes
+  puis est recentre (meme taille qu'avant : la version 4 Mo garde toute la largeur de la carte, ~43 Ko par tampon).
+- Herbe : decalee par le Blitter depuis sa seule version (`herbe_2p_blit` : 2 plans, un plan a la fois).
+
+| images a l'heure (son, combat, STE 8 MHz, Hatari) | 4 plans | 2 + 2 plans |
+|---|---|---|
+| zone 0 (`PLAINEXV` / `PLAINE2V`) | 68,5 % (2,37 VBL) | **91,2 %** (2,08) |
+| images de 4 VBL et plus | 274 sur 5 048 | 12 sur 5 722 |
+| mur (composition) ; image ou la fenetre avance | 0,36 ; 0,79 VBL | 0,04 ; 0,10 |
+| zone 10 jusqu'au boss (`BEAST1MX` / `BEAST12X`) | 50,9 % (2,60) | **83,4 %** (2,18) |
+| marge memoire de la plaine : TOS 1.62 / EmuTOS / 2.06 (`BEAST1MJ` / `BEAST12J`) | 32,7 / 18,8 / 7,4 Ko | 42,7 / 28,7 / 17,4 Ko |
+
+Verifie : 9 paires figees (`PLAINESA`-`SI` / `PLAINE2A`-`2I`, a gauche et a droite) : seules les lignes 175-199 changent, chaque
+pixel reste herbe ou mur ; titre, zone 0, zone 10 jusqu'au boss, arbre aller-retour (`BEAST12R`, `12F`, `12D`). Jeu complet
+au joystick : `BEAST12P`. Non fait : disquettes (`disquettes.py` prend toujours PLAIN1M / PLFIN1M), vraie machine.
+
+Compteur d'energie absent au retour d'un souterrain (trouve pendant cet essai, aussi dans la 0.5.1 et dans beast-ste) :
+`dessiner_bandeau` croyait le compteur deja dessine (energie inchangee) alors que le bandeau venait d'etre realloue ;
+`bandeau_sig` remis a -1 a chaque chargement de la plaine.
+
+## Essai : tous les arbres en 2 + 2 plans, vraie parallaxe (2026-12-17, `-DPP2P=1`) : le jeu depuis le 2026-12-17
+Repris de BEAST2P (beast-ste, `PP2P`) : fond dans les plans 0-1 (3 couleurs par zone, tramees), arbres dans les plans 2-3
+(3 couleurs), priorite par la palette. Plus de fond ancre ni de colonnes enlevees (`ANCRES`, `SANS_ARBRES` non definis) : les
+decors de la plaine (foret de gauche, puits, forets 6176-7008 et 10144-10464, piliers, chateau) sont dans la carte.
+Donnees faites ici (`tools-py/make_pp2p.py`, repris de beast-ste, et `PP2P=1 make_objets.py`), dans `make` ; `make arbres2p` : les seules
+variantes de la plaine `PLAINEP*`.
+- Donnees `PLAIN2P.BIN` (`compacte.py plaine1mp`) : demi-tuiles partagees (506, 51 Ko, contre 119 Ko de flux pour la seule
+  foret de gauche et le chateau) ; `OBJ2P1M.BIN`, `OBJP0/4.BIN` (`objets1mp`) : toutes les variantes de couleur ; sans les
+  images riches de BEAST2P (places liberees en terrain degage : 69 Ko de plus).
+- Affichage : `pp2p_colonnes` n'ecrit que les colonnes qui entrent (plans 2-3) ; `fond_2p_runs` (compo.s) recopie a chaque image
+  les plans 0-1 sous les lignes qui ont un arbre, decales par le Blitter depuis une seule version (la version 4 Mo en a 16) ;
+  les autres lignes restent lues directement par le Shifter. Ruban en anneau recentre du cote d'ou l'on vient.
+- En plus : image retournee du heros refaite par lignes utiles de chaque variante ; lignes a entree de la liste d'affichage
+  cherchees une fois par disposition (comme beast-ste ; aussi dans le jeu actuel, rendu identique).
+
+| images a l'heure (son, STE 8 MHz, Hatari) | aujourd'hui (+ liste) | 2 + 2 plans, tous les arbres |
+|---|---|---|
+| foret de gauche, vers la droite (`PLAINEFD` / `PD`) | 95 % | **99 %** |
+| foret de gauche, vers la gauche (`PLAINEFG` / `PG`) | 86 % | 84 % |
+| deuxieme foret, combat (`PF`) | (pas d'arbres) | 96 % |
+| zone 0, combat (`PLAINEXV` 4 plans, `2V` mur 2 + 2 / `PV`) | 68,5 %, 91 % | **92 %** |
+| zone 4 jusqu'au chateau, combat (`PZ`) | (non mesure) | 92 % |
+| plus grand bloc libre, plaine seule : TOS 1.62 / EmuTOS / 2.06 (`XM` / `PM`) | 69 / 55 / 44 Ko | **131 / 117 / 105 Ko** |
+
+Verifie : 13 images figees identiques au pixel a BEAST2P (`PLAINEP1`-`P9`, `PA`, `PB`, `PC`, `PE` ; gauche, droite, recentrage du ruban, trio
+du chateau, ennemis). Sauvegardes sous les objets : 3 176 octets au plus (`PLAINEPS`). Au joystick : `PLAINEPP`.
+
+### Jeu complet (2026-12-17, demande du proprietaire)
+`BEAST1M.PRG` et ses variantes (`BEAST1*`, `BEASTZU*`) sont en `PP2P` ; l'ancienne version (fond ancre, foret de gauche et chateau
+seuls) reste dans `BEAST1A.PRG`, pour comparer (et `BEASTZE*`).
+- Zone 10 : `PLFIN2P.BIN` (`compacte.py plfin1mp` : colonnes 461 et suivantes, palette de la zone 10), `OBJF2P1M.BIN`
+  (`objfin1m4` de OBJF2P.BIN), couleurs du flash `finale2p.h`.
+- Couleurs de remplacement (`ob_reps`, bloc LIBRE reduit a 74 octets) : sans arbre a l'ecran, les places 4 w + 1 prennent les
+  couleurs choisies pour les ennemis A et B : cairns et statue gris (sinon dans le rouge du premier plan). Comme beast-ste.
+- Creatures a trois tons (`make_objets.py` `tons_creatures`, `TONS`) : les boules (images 115-118, 555 444 333), les debris et quelques
+  autres tombaient toutes dans la place 4 : une seule couleur. Leurs tons vont maintenant a trois places distinctes de la zone
+  (boules, lignes 97-169 : 766 du fond, 545, noir). Le meme defaut est dans BEAST2P (beast-ste), pas corrige la-bas.
+- make_plaine.py : trait gris de l'horizon (lignes 76-79) dans le bleu du ciel, comme beast-ste.
+
+| | V0.5.1 | 2 + 2 plans |
+|---|---|---|
+| zone 10, images a l'heure (`BEAST1MX`) | 51 % | **87 %** |
+| marge du tas, jeu complet, TOS 1.62 / EmuTOS / 2.06 (`BEAST1MJ`) | (mur 2 + 2 seul : 42,7 / 28,7 / 17,4 Ko) | **70,6 / 56,6 / 45,2 Ko** |
+| disquette 1, occupe | 745 Ko | 706 Ko |
+
+Verifie sous Hatari : zone 10, 8 images figees identiques au pixel a la version 4 Mo en 2 + 2 ; arbre (plusieurs allers-retours), chateau,
+jetpack, zone 10 jusqu'au boss, "Congratulations", titre, mort et nouvelle partie ; disquettes sous TOS 1.62 (`BEAST1DQ`, `DJ`, `DP`,
+changements de disquette). Non verifie : sortie de la zone 9 vers la zone 10 d'un seul tenant, vraie machine.

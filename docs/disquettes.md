@@ -18,9 +18,9 @@ de la place pour les pilotes) ; la version STE 1 Mo devient la version disquette
 ## Repartition (tools-py/disquettes.py, DISQUES)
 | disquette | contenu | occupe |
 |---|---|---|
-| 1 | programme, intro (tableau en 16 couleurs), titre, plaine, ecran de la partie (marais), ecrans d'entree (arbre, puits, chateau), crane | 745 Ko |
-| 2 | SOUTER.OVL, arbre et puits, ecrans de sortie, jetpack (zones 8-9), ecran de sortie de la zone 9 | 738 Ko |
-| 3 | SOUTER.OVL, chateau, ses ecrans de sortie, zone 10 (et le son de la plaine), "Congratulations", crane, musique de fin | 685 Ko |
+| 1 | programme, intro (tableau en 16 couleurs), titre, plaine, ecran de la partie (marais), ecrans d'entree (arbre, puits, chateau), crane | 706 Ko |
+| 2 | SOUTER.OVL, arbre et puits, ecrans de sortie, jetpack (zones 8-9), ecran de sortie de la zone 9 | 720 Ko |
+| 3 | SOUTER.OVL, chateau, ses ecrans de sortie, zone 10 (et le son de la plaine), "Congratulations", crane, musique de fin | 686 Ko |
 
 Un ecran de chargement est lu sur la disquette encore dans le lecteur, avant de demander la suivante : ecrans d'entree
 avec la plaine, ecrans de sortie avec le niveau. Chaque disquette a `DISQUE.BIN` (le message) et un marqueur vide

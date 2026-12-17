@@ -1683,6 +1683,10 @@ static void mur_toujours(bool v)				// mur visible meme en foret (ecran de titre
 	mur_foret = v;
 	mur_bascule = true;
 	plan_mur_w0 = -1000;
+#if MUR2P
+	for (s16 b = 0; b < NB_TAMPONS; b++)		// (les trous changent : plans 2-3 du mur a reecrire)
+		mur2_prec[b] = -1000;
+#endif
 }
 
 static void titre_entrer()

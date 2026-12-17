@@ -140,6 +140,7 @@ HUD_CHIFFRES_DE = 0x778  # place des chiffres
 HUD_CHIFFRES_COUL, HUD_CHIFFRES_Y2 = (0x668, 0x876), 8
 PLACES = {}  # places choisies (construire) : "welcome", "chiffres" (lues par make_objets.py)
 WELCOME_LIGNES, WELCOME_DE, WELCOME_ROUGE = (70, 80), 0x778, 0xA00  # place de 778 -> rouge
+HORIZON_BLEU = (76, 80)  # lignes du trait gris (777) de l'horizon, dans le bleu du ciel
 TRONCS = {}  # troncs d'origine (553/442/331) : le heros n'en a plus besoin (766, 655)
 
 
@@ -295,8 +296,15 @@ def construire(seuil=0, remplir=0, feuilles=0):
     carte_z, tuiles_z = carte_zones(carte, tuiles)
     paires, carte_r, rendus, tt, td = tuiles_rendu(fond, pal, carte_z, tuiles_z, seuil, remplir, feuilles, mur)
     n = len(paires)
-    pald = b"".join(struct.pack(">16H", *[ste(int(c)) for c in pal[y]]) for y in range(H))
     pal10 = palettes_pf(pal, fidx)
+    # lignes 76-79 : le fond de l'horizon (778 d'origine, 777 apres WELCOME) dans le bleu du ciel (demande du proprietaire,
+    # 2026-11-27 : un trait gris entre le ciel et la bande mauve) ; la place de 777 y prend 678 (ses quelques pixels de
+    # nuage aussi) ; en dernier : les index du fond et les tuiles sont faits (zone 10 : inchangee)
+    y0, y1 = HORIZON_BLEU
+    k = place(y0, 0x777)
+    pal[y0:y1, k] = 0x678
+    fond[y0:y1][fond[y0:y1] == 0x777] = 0x678     # (le fond rendu aux autres outils : coherent avec la palette)
+    pald = b"".join(struct.pack(">16H", *[ste(int(c)) for c in pal[y]]) for y in range(H))
     palpf = b"".join(struct.pack(">16H", *[ste(int(c)) for c in pal10[y]]) for y in range(H))
     code, ctab = tuiles_compilees(tt, td, n)
     carted = struct.pack(f">{len(carte_r)}H", *carte_r)

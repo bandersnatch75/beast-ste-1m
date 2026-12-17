@@ -20,7 +20,7 @@ DISQUES = {
     1: ["BEAST.PRG",                                                        # programme (BEAST1M.PRG compresse)
         "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABL16.BIN", "SONIN1M.BIN", "SONINTRO.COR",     # intro (tableau en 16 couleurs)
         "TITREL.BIN", "FONDH1M.BIN",                                        # ecran de titre
-        "PLAIN1M.BIN", "OBJ1M.BIN", "OBJZ0.BIN", "OBJZ4.BIN", "SONPL1M.BIN", "SONPLAIN.COR",  # plaine
+        "PLAIN2P.BIN", "OBJ2P1M.BIN", "OBJP0.BIN", "OBJP4.BIN", "SONPL1M.BIN", "SONPLAIN.COR",  # plaine
         "CHMARAIS.BIN", "CHARBRE.BIN", "CHPUITE.BIN", "CHCHATE.BIN",        # ecrans : partie, entrees
         "CRANE.BIN"],                                                       # mort (sans la musique de fin)
     2: ["SOUTER.OVL", "SOUTR1M.BIN", "SOUTZ0.BIN", "SOUTZ1.BIN", "SOUTZ2.BIN",  # arbre et puits
@@ -31,7 +31,7 @@ DISQUES = {
     3: ["SOUTER.OVL", "CHAT1M.BIN", "CHATZ0.BIN", "CHATZ1.BIN", "CHATZ2.BIN",  # chateau
         "SONCH1M.BIN", "SONCHAT.COR",
         "CHCHATS.BIN", "CHCHATT.BIN",                                       # ecrans de sortie
-        "PLFIN1M.BIN", "OBJF1M.BIN", "SONPL1M.BIN", "SONPLAIN.COR",         # zone 10
+        "PLFIN2P.BIN", "OBJF2P1M.BIN", "SONPL1M.BIN", "SONPLAIN.COR",         # zone 10
         "FELIC.BIN",                                                        # fin du jeu
         "CRANE.BIN", "SONFIN.BIN", "SONFIN.COR"],                           # mort (avec la musique de fin)
 }

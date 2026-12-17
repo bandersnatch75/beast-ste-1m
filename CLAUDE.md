@@ -29,8 +29,8 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
   repartition, demande de changement de disquette (`ouvrir`, `disque_attendre`, `src/disque.s`), tableau de l'intro
   en 16 couleurs sous la lecture de la plaine, tests : `docs/disquettes.md`. Lancer les disquettes dans Hatari :
   `--disk-a build/disquettes/BEAST1M1.ST --harddrive "" --fastfdc off` (F12, "Floppy disks" : changer de disquette).
-- **Jeu complet `BEAST1M.PRG`** (`src/var/BEAST1M.cpp` = `plaine.cpp` avec `-DECRANS=1 -DPLAINE_1M`, ancres, sans
-  arbres sauf la foret de gauche ; `src/ecrans.inl`, `docs/ecrans-ste.md`) : ecran du materiel (texte du TOS ; STE /
+- **Jeu complet `BEAST1M.PRG`** (`src/var/BEAST1M.cpp` = `plaine.cpp` avec `-DECRANS=1 -DPLAINE_1M -DPP2P=1` : tous
+  les arbres en 2 + 2 plans, vraie parallaxe, docs/version-1mo.md ; ancienne version ancree : `BEAST1A.PRG` ; `src/ecrans.inl`, `docs/ecrans-ste.md`) : ecran du materiel (texte du TOS ; STE /
   Mega STE, 1 Mo, Blitter), intro (images PhotoChrome `src/pcs.s` en 8 paliers de fondu, tableau `TABL16.BIN`),
   ecran de titre, ecrans de chargement (texte en moyenne resolution, lecture pendant le texte), la plaine, les
   souterrains (`src/souter.cpp` en module charge a la demande, `SOUTER.OVL`, `src/souter_ovl.h` : arbre, puits,
