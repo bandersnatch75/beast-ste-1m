@@ -8,6 +8,7 @@
 #define CH_HYDRE 1
 #define CH_ARME 1
 #define SOUTER_1M
+#define SOUT2P									// (souterrains en 2 + 2 plans, vraie parallaxe : docs/version-1mo.md)
 #define SOUTER_MODULE
 #define SOUTER_OVL
 #include "../souter.cpp"

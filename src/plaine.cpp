@@ -459,6 +459,7 @@ void *mem_alloc(long n)							// (aussi pour le moteur des souterrains : src/sou
 		if (tas_pos > *pm)											//  taille du tas)
 			*pm = tas_pos;
 		*(volatile long *)0x278 = tas_taille;
+		*(volatile long *)0x244 = (long)tas;
 	}
 	if (tas_pos > tas_max)
 		tas_max = tas_pos;

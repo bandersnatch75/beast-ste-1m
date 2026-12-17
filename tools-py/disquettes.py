@@ -23,12 +23,12 @@ DISQUES = {
         "PLAIN2P.BIN", "OBJ2P1M.BIN", "OBJP0.BIN", "OBJP4.BIN", "SONPL1M.BIN", "SONPLAIN.COR",  # plaine
         "CHMARAIS.BIN", "CHARBRE.BIN", "CHPUITE.BIN", "CHCHATE.BIN",        # ecrans : partie, entrees
         "CRANE.BIN"],                                                       # mort (sans la musique de fin)
-    2: ["SOUTER.OVL", "SOUTR1M.BIN", "SOUTZ0.BIN", "SOUTZ1.BIN", "SOUTZ2.BIN",  # arbre et puits
+    2: ["SOUTER.OVL", "SOUTR2P.BIN", "SO2PZ0.BIN", "SO2PZ1.BIN", "SO2PZ2.BIN",  # arbre et puits
         "SONPU1M.BIN", "SONPUITS.COR",
         "CHARBRS.BIN", "CHPUITS.BIN", "CHPUITC.BIN",                        # ecrans de sortie
-        "JET1M.BIN", "SONJE1M.BIN", "SONJET.COR",                           # jetpack (zones 8-9)
+        "JET2P.BIN", "SONJE1M.BIN", "SONJET.COR",                           # jetpack (zones 8-9)
         "CHJETS.BIN"],                                                      # sortie de la zone 9 (-> zone 10)
-    3: ["SOUTER.OVL", "CHAT1M.BIN", "CHATZ0.BIN", "CHATZ1.BIN", "CHATZ2.BIN",  # chateau
+    3: ["SOUTER.OVL", "CHAT2P.BIN", "CH2PZ0.BIN", "CH2PZ1.BIN", "CH2PZ2.BIN",  # chateau
         "SONCH1M.BIN", "SONCHAT.COR",
         "CHCHATS.BIN", "CHCHATT.BIN",                                       # ecrans de sortie
         "PLFIN2P.BIN", "OBJF2P1M.BIN", "SONPL1M.BIN", "SONPLAIN.COR",         # zone 10

@@ -81,7 +81,7 @@ BEAST_VAR := BEAST1DE BEAST1DQ BEAST1DR BEAST1DT BEAST1DJ BEAST1DM BEAST1DP BEAS
 CHARG_BIN := CHMARAIS.BIN CHPUITE.BIN CHPUITC.BIN CHPUITS.BIN CHARBRE.BIN CHARBRS.BIN CHCHATE.BIN CHCHATT.BIN CHCHATS.BIN CHJETS.BIN
 INTRO_PCS := PSY.PCS REFL.PCS TITRE.PCS		# (le tableau : TABL16.BIN, 16 couleurs)
 PROGS := $(BEAST_VAR:%=$(HD)/%.PRG) $(INTRO_PCS:%=$(HD)/%) $(HD)/CRANE.BIN $(HD)/TITREL.BIN $(CHARG_BIN:%=$(HD)/%) $(HD)/SONINTRO.COR $(HD)/SONFIN.BIN $(HD)/SONFIN.COR $(HD)/PCSCAL.PRG $(HD)/PCSCALM.PRG $(HD)/BENCHC.PRG $(PLAINE_VAR:%=$(HD)/%.PRG) $(HD)/SONTEST.PRG $(HD)/SONTEST6.PRG $(HD)/SONTESTL.PRG $(HD)/SONTESTM.PRG $(HD)/SONTESTX.PRG $(HD)/SONTESTB.PRG $(HD)/SONTESTD.PRG $(HD)/SONTESTE.PRG $(HD)/SONTESTQ.PRG $(HD)/SONTESTS.PRG $(HD)/SONTESTV.PRG $(HD)/SONPLAIN.BIN $(HD)/SONPL1M.BIN $(HD)/SONPU1M.BIN $(HD)/SONCH1M.BIN $(HD)/SONJE1M.BIN $(HD)/SONIN1M.BIN $(HD)/SONPLAIN.COR $(HD)/PLAIN1M.BIN $(HD)/PLAIN1MB.BIN $(HD)/PLAIN2M.BIN $(HD)/PLAIN2MB.BIN $(HD)/PLFIN2M.BIN $(HD)/SOUTER.OVL $(HD)/OBJ1M.BIN $(HD)/OBJ1M4.BIN $(HD)/OBJF1M.BIN $(HD)/OBJF1M4.BIN $(HD)/PLFIN1M.BIN $(HD)/FONDH1M.BIN $(HD)/DISQUE.BIN $(HD)/BEAST1M.D1 $(HD)/BEAST1M.D2 $(HD)/BEAST1M.D3 $(HD)/FELIC.BIN $(HD)/TABL16.BIN \
-	$(HD)/SOUTR1M.BIN $(HD)/CHAT1M.BIN $(HD)/JET1M.BIN $(HD)/SONPUITS.COR $(HD)/SONCHAT.COR $(HD)/SONJET.COR
+	$(HD)/SOUTR1M.BIN $(HD)/CHAT1M.BIN $(HD)/JET1M.BIN $(HD)/SOUTR2P.BIN $(HD)/CHAT2P.BIN $(HD)/JET2P.BIN $(HD)/SONPUITS.COR $(HD)/SONCHAT.COR $(HD)/SONJET.COR
 
 all: $(PROGS)
 
@@ -265,6 +265,10 @@ $(HD)/SOUTR1M.BIN: build/data/SOUTERR6.BIN build/data/souter_zones.bin tools-py/
 # (essai 2 + 2 plans : fond en vraie parallaxe ; aussi SO2PZ0-2.BIN)
 $(HD)/SOUTR2P.BIN: build/data/SOUTERR6.BIN build/data/souter_zones.bin tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py souter2p $< $@
+$(HD)/CHAT2P.BIN: build/data/CHATEAU.BIN build/data/chateau.h tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py souter2p $< $@
+$(HD)/JET2P.BIN: build/data/JETPACK.BIN build/data/chateau.h build/data/souter.h tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py souter2p $< $@
 $(HD)/CHAT1M.BIN: build/data/CHATEAU.BIN build/data/chateau.h tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py souter1m $< $@
 $(HD)/JET1M.BIN: build/data/JETPACK.BIN build/data/chateau.h build/data/souter.h tools-py/compacte.py build/lzm
@@ -312,7 +316,7 @@ $(SOUT1M_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/souter.cpp src/arbre.inl 
 	build/data/chateau.h build/data/souter_tour.h
 # essai 2 + 2 plans des souterrains (souter.cpp -DSOUT2P) : jumelles des memes variantes de la version 4 Mo
 SOUT2P_VAR := $(basename $(notdir $(wildcard src/var/SOUT2P*.cpp)))
-all: $(SOUT2P_VAR:%=$(HD)/%.PRG) $(HD)/SOUTR2P.BIN
+all: $(SOUT2P_VAR:%=$(HD)/%.PRG) $(HD)/SOUTR2P.BIN $(HD)/CHAT2P.BIN $(HD)/JET2P.BIN
 $(HD)/SOUT2P%.PRG: $(BUILD_DIR)/src/var/SOUT2P%.prg
 	cp $< $@
 SOUTRF_VAR := $(basename $(notdir $(wildcard src/var/SOUTRF*.cpp)))

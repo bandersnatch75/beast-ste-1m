@@ -303,14 +303,29 @@ def s2p_fichier(d):
     return bytes(r)
 
 
-def s2p_fond(b):
-    """Fond en 4 plans (40 groupes par ligne, version 0) -> 2 plans (S2P_NG groupes par ligne)."""
-    a = np.frombuffer(s2p_mots(b), ">u2").reshape(-1, 40, 4).copy()
-    reste = a[:, :, 2] | a[:, :, 3]      # les reflets (888 de l'original, 98 pixels, place 12) -> le brun le plus clair
-    print(f"souter2p : {int(np.unpackbits(reste.astype('>u2').view(np.uint8)).sum())} pixels du fond hors des 4 couleurs")
-    a[:, :, 0] |= reste
-    a[:, :, 1] &= ~reste
-    return np.concatenate([a, a[:, :S2P_NG - 40]], axis=1)[:, :, :2].astype(">u2").tobytes()
+def ste_rgb(c):
+    return np.array([(((c >> s) & 7) << 1) | ((c >> (s + 3)) & 1) for s in (8, 4, 0)], float)
+
+
+def s2p_fond(b, pal):
+    """Fond en 4 plans (40 groupes par ligne, version 0) -> 2 plans (S2P_NG groupes par ligne). Pixels hors des 4
+    couleurs du fond (places 0, 9, 10, 11 du fichier ; pal : 16 couleurs STE du fichier) : la plus proche des 4 (l'arbre :
+    les reflets 888, 98 pixels -> le brun le plus clair ; le chateau : 48 pixels rouges ; le jetpack : 1 716 pixels
+    clairs, 667 et 600)."""
+    a = np.frombuffer(b, ">u2").reshape(-1, 40, 4)
+    bits = np.unpackbits(a.astype(">u2").view(np.uint8).reshape(-1, 40, 4, 2), axis=3)   # [ligne][groupe][plan][px]
+    v = sum(bits[:, :, p].astype(np.uint8) << p for p in range(4))
+    fondc = (0, 9, 10, 11)
+    remap = np.zeros(16, np.uint8)
+    for c in range(16):
+        remap[c] = fondc.index(c) if c in fondc else min(range(4), key=lambda k: (
+            ((ste_rgb(pal[c]) - ste_rgb(pal[fondc[k]])) ** 2).sum(), k))
+    hors = {c: int((v == c).sum()) for c in range(16) if c not in fondc and (v == c).any()}
+    print(f"souter2p : pixels du fond hors des 4 couleurs {hors} -> {[int(remap[c]) for c in hors]}")
+    w = remap[v]
+    pl = np.packbits(np.stack([(w >> p) & 1 for p in range(2)], axis=2), axis=3).reshape(-1, 40, 2, 2)
+    a2 = pl.view(">u2").reshape(-1, 40, 2)
+    return np.concatenate([a2, a2[:, :S2P_NG - 40]], axis=1).astype(">u2").tobytes()
 
 
 def s2p_types(td, lm):
@@ -345,7 +360,7 @@ def souter1m(d):
     debut, lignes, pas_l, _ = fond_geometrie("souter", d)
     blocs[7] = d[debut:debut + lignes * LIGNE]
     if S2P:
-        blocs[7] = s2p_fond(blocs[7])
+        blocs[7] = s2p_fond(blocs[7], struct.unpack(">16H", d[offs[8]:offs[8] + 32]))   # (PAL : bande 0)
     for k in (3, 4, 5, 6, 18, 19, 20, 21):  # CODE, CTAB, LMASK, CDEB ; CODE2... (build/data/souter.h)
         blocs[k] = b""
     # lignes des tuiles : celles de la carte et celles que la logique y ecrit (animees $4d-$4f, $58-$5a ; statue $80-$89 ;
@@ -364,6 +379,8 @@ def souter1m(d):
         blocs[td] = b"".join(tdat[t, :, :, :12].tobytes() for t in gard)
         blocs[lm] = rang.tobytes()
         print(f"souter1m : tuiles gardees {len(gard)} ({len(blocs[td])} octets)")
+        if S2P and offs[15] == offs[16]:    # (chateau, jetpack : un jeu de tuiles, pas dans des paquets ; les types 2 + 2 a
+            blocs[4] = s2p_types(blocs[td], blocs[lm])   #  la place de CTAB : souter.cpp, gtypes)
     # images retournees du heros, des extensions et des objets en main (memes rangs dans les trois fichiers) : fabriquees
     # au dessin depuis l'image normale (souter.cpp, img_entree) ; leur entree garde w, h, dx, dy, plans = $ffffffff,
     # masque = le rang de l'image normale ; leurs donnees sont retirees du bloc IMG
@@ -409,7 +426,7 @@ def souter1m(d):
         zones = open(zc, "rb").read()
         if NOM.startswith("CHATEAU"):
             paquet = [z - 5 if z in (5, 6, 7) else -2 if z in (1, 2, 8, 9) else -1 for z in zones]
-            paquets_zone(blocs, rep, data, paquet, None, "CHATZ")
+            paquets_zone(blocs, rep, data, paquet, None, "CH2PZ" if S2P else "CHATZ")
         else:                            # (en vol, ni le heros sans arme, ni ses extensions ou objets en main : les rangs
             coeur = int(re.search(r"#define SO_COEUR (\d+)", open(os.path.join(ENTREE_DIR, "souter.h")).read()).group(1))
             paquet = [-2 if z in (1, 2, 5, 6, 7) or i < coeur else -1 for i, z in enumerate(zones)]   #  avant SO_COEUR)

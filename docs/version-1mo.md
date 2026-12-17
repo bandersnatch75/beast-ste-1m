@@ -723,7 +723,7 @@ Le fond collé (une seule version du fond, qui défile avec les murs) a supprim�
 | porte du bas, puits (U1) | 98 %, 2.08 | 98 %, 2.08 |
 Coût : ~0,45 VBL par image en marche (la copie de 2 plans sur ~70 % de l'écran : proche du minimum du Blitter). Le 4 Mo
 fait mieux surtout grâce au mixeur préparé (247 Ko, impossible ici ; le son prend 16 % du temps en 1 Mo). Joystick :
-`SOUT2PJO.PRG`. Pas fait : château et jetpack (fond de 5-6 couleurs à réduire à 4), module du jeu complet.
+`SOUT2PJO.PRG`. Château, jetpack et jeu complet : plus bas (« Tous les souterrains en 2 + 2 »).
 
 ### Son des souterrains : trois pistes mesurées (2026-12-17, demande du propriétaire)
 `src/son.s` reprend celui du 4 Mo (production tick par tick, avance dans les temps morts, mixeur préparé), avec les tables
@@ -775,3 +775,98 @@ le moteur collé actuel sans elle.
 `son.s` est assemblé avec `VOL_DEMI` : intro, plaine, souterrains, fin). `-DSON_DEMI=0` (plaine.cpp, souter.cpp) : l'ancien
 mixage, pour mesurer ; les variantes des tableaux ci-dessus l'ont gardé (`SOUT2PP0/P1/PX/QA/QB/QT`, parcours `SOUT2P??` et
 `SOUTRF??`). Plaine, deuxième forêt (`PLAINEPF` contre `PLAINEPH` à 6258 Hz) : 2,03 VBL par image au lieu de 2,06.
+
+### Tous les souterrains en 2 + 2, dans le jeu complet (2026-12-18, demande du propriétaire)
+`SOUT2P` est défini dans le module du jeu complet (`souter_ovl.cpp`, `SOUTOVLA/C/J/M`) : arbre, puits, château et jetpack.
+Fichiers : `SOUTR2P.BIN` + `SO2PZ0-2.BIN` (disquette 2), `CHAT2P.BIN` + `CH2PZ0-2.BIN` (3), `JET2P.BIN` (2) ;
+les anciens (`SOUTR1M`, `SOUTZn`, `CHAT1M`, `CHATZn`, `JET1M`) restent pour les variantes sans `SOUT2P`.
+- Fond du château et du jetpack : déjà les places 0, 9, 10, 11 (gris), plus quelques pixels d'autres couleurs, ramenés à
+  la plus proche des quatre (`compacte.py s2p_fond`) : château 48 px (13 -> 2), jetpack 1 716 px (12 -> 1, 13 -> 2) ; arbre
+  196 px (12 -> 1). Les couleurs qui changent au château (éclairs, obscurité, fondus du jetpack) ne touchent pas le fond.
+- Table `s2p_types` : pour le château et le jetpack (sans paquets de tuiles), à la place du bloc CTAB vidé.
+- Corrigé : sans la torche (`ch_noir`) le fond restait (le passage au noir ne forçait plus la recomposition) ; variantes sans
+  `LOGIQUE` : fond de 2 plans lu comme 4.
+- **Pas de mode B au château ni au jetpack** : il y gagne peu (parcours K0-K4, images à 2 VBL sur ~400 : de -21 au jetpack à +10) et ses deux rubans (51 Ko) ne tenaient pas dans le tas. L'explosion des gardiens (hydre, boss du jetpack), qui
+  montre le fond seul au-dessus du sol (lignes 0-149), se fait alors dans le ruban : lignes effacées (`fond_noir`) puis fond
+  par la liste `lis_vide` (une suite de 21 groupes, aucun mélange), recomposition entière ensuite (`prec_w = -1000`).
+  Identique au pixel à l'explosion avec les rubans (`-DFB_PARTOUT=1`, 5 images figées pendant l'explosion du boss).
+- **Arbre et puits : mode B seulement s'il tient** (`tampons_allouer`, module du jeu complet) : un essai d'allocation des deux
+  rubans (+ `FB_RESERVE`, 0 : les rubans sont la dernière allocation de l'arbre, rien ne vient après), rendu aussitôt
+  (`mem_rendre`) ; si l'essai échoue, tout passe par le ruban (même image). Sous TOS 2.06 il tient de 0,8 Ko : un
+  accessoire ou un programme AUTO de plus et l'arbre passe sans lui, au lieu d'échouer. Essai forcé (`FB_RESERVE`
+  100 000) : l'arbre entre et sort, pic 51 Ko plus bas.
+
+Mode B dans l'arbre (parcours `SOUT2PDx`, avec / sans : `SOUT2PHx`, `-DMODE_B2=0`), images à 2 VBL, VBL par image :
+
+| | L1 | G1 | Z5 | M1 | D1 | E1 | R1 |
+|---|---|---|---|---|---|---|---|
+| avec | 67 %, 2,36 | **57 %, 2,46** | **73 %, 2,32** | 54 %, 2,78 | 63 %, 2,47 | 57 %, 2,57 | 52 %, 2,79 |
+| sans | 70 %, 2,33 | 40 %, 2,67 | 65 %, 2,40 | 56 %, 2,76 | 64 %, 2,46 | 56 %, 2,55 | 58 %, 2,72 |
+
+Château et jetpack (parcours des variantes figées `SOUT1MXB/XD/XF/XH/XJ` ; `SOUTRFKn` collé, `SOUT2PKn` 2 + 2) :
+
+| parcours | collé | 2 + 2 |
+|---|---|---|
+| K0 (XB) | 81 %, 2,25 | 62 %, 2,64 |
+| K1 (XD) | 97 %, 2,03 | 90 %, 2,10 |
+| K2 (XF, hydre) | 72 %, 2,28 | 53 %, 2,56 |
+| **K3 (XH, jetpack)** | 72 %, 2,34 | **6 %, 3,99** |
+| K4 (XJ) | 76 %, 2,24 | 59 %, 2,52 |
+
+Le jetpack est le gros recul : la fenêtre est recomposée à chaque image, quand le moteur collé n'avait aucune composition
+(profils `SOUT2PF3` / `SOUTRFF3`).
+
+Essai d'accélération du jetpack (2026-12-18, demande du propriétaire). Décompte (`-DF2_COMPTE`, `SOUT2PC3`, m $3c0) sur
+258 images du parcours K3 : la caméra avance à chaque image, sans jamais changer de hauteur ; le fond se décale par
+rapport au décor à chaque image (la parallaxe) : recopie entière obligatoire. Fenêtre : 94 % des groupes-lignes laissent
+voir le fond (3 350 par image, 6 700 mots copiés), 40 groupes mélangés par image (676 groupes-lignes, 3,5 passes par
+groupe). Coût (centièmes de VBL par image, son compris) : copie 53, groupes mélangés 46 ; les deux sont limités par les
+accès mémoire du Blitter (8 cycles par mot copié, 12 par mot combiné), pas par ses relances. Essayés, sans gain :
+- Groupes mélangés en 2 passes sur les deux plans à la fois (masque double, plans 0-1 côte à côte ; 1 passe pour les
+  codes 0 et 4) : jetpack 3,97 VBL par image (inchangé), arbre un peu moins bien (G1 54 % au lieu de 57 %) : retiré.
+- Fond du jetpack noir à 23 % seulement, en morceaux : effacer au lieu de copier ne rapporterait presque rien.
+- Tirs du jetpack sans bruitage (`JET_TIR_MUET`, 1 par défaut, comme beast-ste, choix du propriétaire ; `SOUT2PT3` : avec) :
+  3,97 VBL par image au lieu de 3,99 (ici, c'est le dessin qui limite, pas le son).
+Conclusion : la parallaxe vraie coûte ~1 VBL par image au jetpack, au rendu identique.
+
+**Choix du propriétaire (2026-12-18) : fond collé au jetpack seulement** (`JET_COLLE`, 1 par défaut ; le fichier `J`,
+`f2_colle`). Le fond suit le décor (`fond_col` : caméra modulo 320, colonne du groupe w0 multiple de 16, sans décalage
+fin) ; il reste fixe en hauteur à l'écran (la caméra du jetpack ne change pas de hauteur sur les parcours mesurés ; si
+elle change, tout est recomposé). Le ruban garde ce qui y est déjà : seules les colonnes entrées (`pleins` les note :
+`pl_col`, `pl_a`, `pl_z`) reçoivent le fond, par des listes faites pour elles seules (`f2_colonnes`, dans les tampons de
+la composition entière, dont les listes sont alors rendues invalides). Tout recomposer : départ, autre hauteur, carte
+changée (`decor_ver`), explosion du boss. Vérifié : identique au pixel à la recomposition entière à chaque image
+(`-DF2_INCR=0`, variantes `SOUT2PYH`-`YK` contre `SOUT2PXH`-`XK`).
+
+| jetpack (images à 2 VBL, VBL par image) | moteur collé (ancien) | 2 + 2, parallaxe | 2 + 2, fond collé |
+|---|---|---|---|
+| K3 (XH) | 72 %, 2,34 | 6 %, 3,99 | **61 %, 2,50** |
+| K4 (XJ) | 76 %, 2,24 | 59 %, 2,52 | **69 %, 2,43** |
+
+Profil (`SOUT2PF3`) : composition 14 centièmes de VBL par image au lieu de 129 ; reste l'écart des objets (92) et de la
+logique (plus de ticks par image).
+
+Vu en passant (déjà là avant, aussi dans le moteur collé et le 4 Mo, beast-ste) : à l'arrivée de la porte de pierre de la
+zone 9 (base `$3300`, ~1 800 VBL du script 36), un bloc de pixels faux (blanc, rouge, vert) au bord droit, en bas, dans les
+16 pixels au-delà de la fenêtre de l'original (288 px) ; la porte entière s'affiche juste. Pas corrigé.
+
+Exact (`scripts/compare2p.sh`, jumelles 4 Mo) : château XB-XN 0 à 96 px (le repli des couleurs du fond), XH-XK 1 600 à
+3 400 px (repli du gris clair 767 -> 444 du jetpack et des reflets), sans torche (WC) 0, sans logique (N1-N3) 0 à 96.
+
+Mémoire du jeu complet (`MEM_TAS`, pic par partie, octets) :
+
+| | pic | marge TOS 1.62 | marge TOS 2.06 |
+|---|---|---|---|
+| arbre, avec mode B (`BEAST1MD`) | 722 640 | 25,6 Ko | 0,8 Ko |
+| arbre, sans (essai forcé) | 669 984 | 77,0 Ko | 52,2 Ko |
+| château (`BEAST1MC`, `BEAST1MK`) | 716 372 | 31,7 Ko | 6,9 Ko |
+| jetpack (`BEAST1MK`) | 687 256 | 60,1 Ko | 35,4 Ko |
+| château, moteur collé (commit 2a03b01) | 729 220 | 19,1 Ko | **-5,6 Ko** |
+
+Le château collé ne tenait plus sous TOS 2.06 (Hatari : retour à la plaine après l'écran de chargement ; vu à la
+comparaison) ; en 2 + 2 il tient. Disquettes : 713 / 727 / 691 Ko. Vérifié sous Hatari : `BEAST1MC`, `BEAST1MK`,
+`BEAST1MD` (TOS 1.62 et 2.06), disquettes de `BEAST1DJ` sous TOS 1.62 (château sur la 3, jetpack sur la 2). Non vérifié :
+vraie machine, explosion de l'hydre dans le jeu complet.
+Vu en passant (pas corrigé) : insérer une autre disquette pendant la lecture de la plaine mène à l'écran de titre, qui
+échoue à lire TITRE1M.BIN et écrit quand même dans ses tampons (`charger_titre` rend `false`, `titre_bandeau` s'en sert) :
+erreur de bus.

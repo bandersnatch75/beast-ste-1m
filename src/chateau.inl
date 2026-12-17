@@ -272,6 +272,9 @@ static bool chateau_feu(u8 j)
 		t++;
 	if (t->actif)
 		return false;
+#if JET_TIR_MUET
+	if (a_zone < 8)
+#endif
 	bruit(a_zone >= 8 ? 0x185 : 0x389);			// ($2cbde)
 	t->actif = 1;
 	t->x = arbre_camera() + 0x1a;
