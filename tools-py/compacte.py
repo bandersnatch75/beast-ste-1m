@@ -265,6 +265,76 @@ def lzm_flux(contenu):
     return c, max(n_, ecart + len(c) - 12)
 
 
+# --- essai 2 + 2 plans des souterrains (souter.cpp -DSOUT2P, docs/version-1mo.md) : le fond (noir et les 3 bruns, places 0
+# et 9-11) dans les plans 0-1, tout le reste dans les places dont les plans 2-3 ne sont pas nuls. Les bits des plans 0-1
+# des couleurs 1-7 du premier plan (1 : 01 ; 2-4 : 11 ; 5-7 : 10) sont choisis pour que les tuiles melangees coutent le
+# moins de passes du Blitter (3,0 au lieu de 4 en moyenne) et que la liste ecrive ces 7 couleurs en 4 instructions.
+S2P_PLACES = [0, 5, 7, 11, 15, 6, 10, 14, 4, 1, 2, 3, 8, 12, 9, 13]      # place du fichier -> place (souter.cpp : s2p_pl)
+S2P_NG = 42                              # groupes par ligne du fond (320 px, puis le debut repete), 2 plans
+S2P = False
+
+
+def s2p_mots(b):
+    """Mots de 4 plans entrelaces (p0 p1 p2 p3) : places changees par S2P_PLACES."""
+    a = np.frombuffer(b, ">u2").reshape(-1, 4)
+    bits = np.unpackbits(a.astype(">u2").view(np.uint8).reshape(-1, 4, 2), axis=2)   # [groupe][plan][px]
+    v = bits[:, 0] | bits[:, 1] << 1 | bits[:, 2] << 2 | bits[:, 3] << 3
+    v = np.array(S2P_PLACES, np.uint8)[v]
+    return np.packbits(np.stack([(v >> p) & 1 for p in range(4)], axis=1), axis=2).tobytes()
+
+
+def s2p_fichier(d):
+    """SOUTERR6.BIN avec les places 2 + 2 (tuiles et images ; le fond : s2p_fond)."""
+    n = struct.unpack(">L", d[:4])[0] // 4
+    offs = list(struct.unpack(f">{n}L", d[:4 * n])) + [len(d)]
+    r = bytearray(d)
+    for k in (2, 17):                    # TDATA, TDATA2 : masque.l, 4 plans, 0.l
+        t = np.frombuffer(d[offs[k]:offs[k + 1]], np.uint8).reshape(-1, 16).copy()
+        t[:, 4:12] = np.frombuffer(s2p_mots(t[:, 4:12].tobytes()), np.uint8).reshape(-1, 8)
+        r[offs[k]:offs[k + 1]] = t.tobytes()
+    img = d[offs[9]:offs[10]]
+    nimg = min(struct.unpack(">L", img[16 * i + 4:16 * i + 8])[0] for i in range(8)) // 16
+    faits = set()
+    for i in range(nimg):
+        w, h, op, _ = struct.unpack(">HHLL", img[16 * i:16 * i + 12])
+        if op not in faits:
+            faits.add(op)
+            r[offs[9] + op:offs[9] + op + 8 * w * h] = s2p_mots(img[op:op + 8 * w * h])
+    return bytes(r)
+
+
+def s2p_fond(b):
+    """Fond en 4 plans (40 groupes par ligne, version 0) -> 2 plans (S2P_NG groupes par ligne)."""
+    a = np.frombuffer(s2p_mots(b), ">u2").reshape(-1, 40, 4).copy()
+    reste = a[:, :, 2] | a[:, :, 3]      # les reflets (888 de l'original, 98 pixels, place 12) -> le brun le plus clair
+    print(f"souter2p : {int(np.unpackbits(reste.astype('>u2').view(np.uint8)).sum())} pixels du fond hors des 4 couleurs")
+    a[:, :, 0] |= reste
+    a[:, :, 1] &= ~reste
+    return np.concatenate([a, a[:, :S2P_NG - 40]], axis=1)[:, :, :2].astype(">u2").tobytes()
+
+
+def s2p_types(td, lm):
+    """[tuile 256][groupe 2] : code, premiere ligne non vide, derniere + 1, 0. Code : 0 vide, 1 plein (25 lignes),
+    sinon 2 + p0 + 3 p1, p = ce que les pixels opaques ont dans le plan : 0 zeros, 1 uns, 2 les deux."""
+    rang = np.frombuffer(lm, ">u2")
+    t = np.frombuffer(td, ">u2").reshape(-1, 25, 2, 6)
+    r = bytearray()
+    for k in range(256):
+        for g in range(2):
+            m, pl = t[rang[k], :, g, 0], t[rang[k], :, g, 2:]
+            if (m == 0xFFFF).all():
+                r += bytes(4)
+            elif not m.any():
+                r += bytes([1, 0, 25, 0])
+            else:
+                li = np.flatnonzero(m != 0xFFFF)
+                c = []
+                for p in (0, 1):
+                    c.append(0 if not pl[:, p].any() else 1 if (pl[:, p] == 0xFFFF - m).all() else 2)
+                r += bytes([2 + c[0] + 3 * c[1], li[0], li[-1] + 1, 0])
+    return bytes(r)
+
+
 def souter1m(d):
     """Fichier d'un souterrain (SOUTERR6.BIN, CHATEAU.BIN, JETPACK.BIN) -> version 1 Mo (souter.cpp -DSOUTER_1M) : FOND =
     la version 0 seule (184 lignes ; le miroir et ses marges sont faits au chargement), plus de code compile (blocs
@@ -274,6 +344,8 @@ def souter1m(d):
     blocs = [d[offs[k]:offs[k + 1]] for k in range(n)]
     debut, lignes, pas_l, _ = fond_geometrie("souter", d)
     blocs[7] = d[debut:debut + lignes * LIGNE]
+    if S2P:
+        blocs[7] = s2p_fond(blocs[7])
     for k in (3, 4, 5, 6, 18, 19, 20, 21):  # CODE, CTAB, LMASK, CDEB ; CODE2... (build/data/souter.h)
         blocs[k] = b""
     # lignes des tuiles : celles de la carte et celles que la logique y ecrit (animees $4d-$4f, $58-$5a ; statue $80-$89 ;
@@ -330,7 +402,7 @@ def souter1m(d):
     if offs[15] != offs[16] and os.path.exists(zf):  # (deux jeux de tuiles : l'arbre et le puits)
         zones = open(zf, "rb").read()
         paquets_zone(blocs, rep, data, [z - 1 if z in (1, 2, 3) else -1 for z in zones],
-                     ((1, 2, 5), (16, 17, 20), (16, 17, 20)), "SOUTZ")
+                     ((1, 2, 5), (16, 17, 20), (16, 17, 20)), "SO2PZ" if S2P else "SOUTZ")
     elif chateau:
         # chateau (CHAT1M) : paquets des zones 5, 6, 7 ; sans les images de l'arbre (zones 1-2) ni du jetpack (8-9) ;
         # jetpack (JET1M) : les images des zones 8-9 restent communes, sans celles de l'arbre ni du chateau
@@ -383,7 +455,10 @@ def paquets_zone(blocs, rep, data, paquet, jeux, prefixe):
         if jeux:
             ty, td, lm = jeux[k]
             assert len(blocs[ty]) == 12800 and len(blocs[lm]) == 512
-            c += bytearray(blocs[ty]) + bytearray(blocs[lm]) + blocs[td]
+            c += bytearray(blocs[ty]) + bytearray(blocs[lm])
+            if S2P:
+                c += s2p_types(blocs[td], blocs[lm])     # (2 048 octets : souter.cpp, gtypes)
+            c += blocs[td]
             c += bytes((-len(c)) % 4)
         for o in sorted(morceaux.get(k, {})):
             remap[o] = region + len(c)
@@ -557,6 +632,10 @@ def main():
         d = objets1m(d, None, None)
     elif genre == "souter1m":
         d = souter1m(d)
+    elif genre == "souter2p":            # (essai 2 + 2 plans : SOUTR2P.BIN, SO2PZ0-2.BIN)
+        global S2P
+        S2P = True
+        d = souter1m(s2p_fichier(d))
     elif genre == "plaine1m":
         d = plaine1m(compacter("plaine", d))
     elif genre == "plfin1m":

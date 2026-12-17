@@ -688,3 +688,90 @@ Memoire : 100 Ko des 133 de la region des images de zone ; marge du tas inchange
 Corrige au passage, comme beast-ste : Echap sur l'ecran du marais laissait ensuite le mur visible en foret.
 Verifie sous Hatari : titre, marais, partie, mort, titre (`BEAST1MM`) ; Echap au marais (`BEAST1TE`) ; fin du jeu (`BEAST1MP`) ; difficulte au
 clavier ; disquette sous TOS 1.62 ; Mega STE sous TOS 2.06. Mesures : `BEAST1TM`, `TP` (profil), `TL` (liste). Non verifie : vraie machine.
+
+## Essai : souterrains en 2 + 2 plans, vraie parallaxe (2026-12-17, prototype de l'arbre et du puits)
+Le fond collé (une seule version du fond, qui défile avec les murs) a supprimé la parallaxe. Le fond n'a que 4 couleurs
+(noir et les 3 bruns partagés avec le héros, places 0 et 9-11) : il tient dans 2 plans. `-DSOUT2P` (src/souter.cpp) :
+- Places réordonnées (`S2P_PLACES` de compacte.py, `s2p_pl`) : fond en 0-3 (plans 0-1), tout le reste là où les plans 2-3
+  ne sont pas nuls ; **aucune couleur perdue** (sauf les 98 pixels de reflets `888` du fond, mis au brun clair). Bits bas
+  des couleurs 1-7 des murs choisis pour le moins de passes du Blitter (1 : 01, 2-4 : 11, 5-7 : 10 ; 3,0 passes par groupe
+  mélangé au lieu de 4) et pour que la liste les écrive en 4 instructions, comme avant (places 15, 11 d'abord : sinon les
+  premiers pixels des lignes 16 et 166 gardaient l'ancienne couleur).
+- Fond : une version, 2 plans, 42 groupes par ligne (31 Ko au lieu de 59). À chaque image (`fond2_dessiner`,
+  `souter_fond2` de src/compo_sout.s) : le Blitter copie le fond au décalage fin dans les suites de groupes non pleins,
+  puis remet les pixels opaques des groupes mélangés dans les plans 0-1 (par plan : ET masque, OU non masque, ou les
+  deux) ; rien si la caméra n'a pas bougé. Liste par rangée de tuiles gardée tant que la fenêtre reste sur les mêmes
+  tuiles (`souter_f2_rangee`, table `s2p_types` dans les paquets `SO2PZ0-2.BIN`).
+- Lignes sans tuile (lignes 0-149) : montrées depuis un ruban du fond seul par tampon (`fondb`, 150 lignes de 168 octets,
+  défilement matériel ; une colonne écrite tous les 16 px du fond) : -15 % sur la copie dans l'arbre.
+- Mémoire de l'arbre (`SOUT2PMJ` / `SOUT1MMJ`, TOS 1.62, 1 Mo) : 675 497 octets alloués contre 677 993 (le fichier perd
+  26 Ko, les deux rubans du fond seul en prennent 51).
+- Exact : 25 variantes figées (`SOUT2Pxx`, jumelles des `SOUTERxx` du 4 Mo, qui ont la vraie parallaxe) identiques au pixel
+  près hors des reflets (`scripts/compare2p.sh`).
+
+| parcours (images à 2 VBL, VBL par image) | fond collé (`SOUTRFxx`) | 2 + 2 (`SOUT2Pxx`) |
+|---|---|---|
+| arbre : échelle, sortie (L1) | 98 %, 2.03 | 65 %, 2.41 |
+| couloir des guerriers (G1) | 83 %, 2.17 | 49 %, 2.55 |
+| zone 2 à droite (Z5) | 75 %, 2.30 | 61 %, 2.45 |
+| monstre de la zone 2 (M1) | 54 %, 2.83 | 52 %, 2.89 |
+| gouttes (D1) | 70 %, 2.31 | 57 %, 2.56 |
+| boule du griffon (E1) | 57 %, 2.54 | 51 %, 2.78 |
+| gardien de la zone 3 (R1) | 59 %, 2.74 | 48 %, 2.93 |
+| zone 3 à droite (X1) | 99 %, 2.02 | 85 %, 2.19 |
+| téléporteur (J1) | 99 %, 2.06 | 95 %, 2.10 |
+| porte du bas, puits (U1) | 98 %, 2.08 | 98 %, 2.08 |
+Coût : ~0,45 VBL par image en marche (la copie de 2 plans sur ~70 % de l'écran : proche du minimum du Blitter). Le 4 Mo
+fait mieux surtout grâce au mixeur préparé (247 Ko, impossible ici ; le son prend 16 % du temps en 1 Mo). Joystick :
+`SOUT2PJO.PRG`. Pas fait : château et jetpack (fond de 5-6 couleurs à réduire à 4), module du jeu complet.
+
+### Son des souterrains : trois pistes mesurées (2026-12-17, demande du propriétaire)
+`src/son.s` reprend celui du 4 Mo (production tick par tick, avance dans les temps morts, mixeur préparé), avec les tables
+des volumes pairs (`VOL_DEMI`). Les variantes de test des souterrains (`SOUT2P*`, `SOUTRF*`) sont liées avec ce son 1 Mo.
+Parcours P1 (Hatari, 1 Mo), images à 2 VBL sur 351 ; son en centièmes de VBL par VBL (mixage : ~12, lecteur : ~2) :
+
+| | images à 2 VBL | son |
+|---|---|---|
+| son actuel (`SOUT2PP0`, `-DSON_AVANCE=0`) | 216 | 17 |
+| 1. avance de 100 ms dans les temps morts (`SOUT2PP1`, défaut `SON_AVANCE`) | 220 | 14 |
+| 2. + mixage à mi-fréquence (`SOUT2PPD`, `-DSON_DEMI=1`) | 243 | 10 |
+| 3. mixeur préparé, morceau 1, 18 Ko (`SOUT2PQA`) | 207 | 15 |
+| 3. mixeur préparé, morceau 1, 75 Ko (`SOUT2PQB`) | 214 | 14 |
+| 3. mixeur préparé, morceau 1 entier, 260 Ko (`SOUT2PQT`, `MEMSIZE=4`) | 264 | 8 |
+| (sans mixage du tout, `SOUT2PPX` : la limite) | 321 | 2 |
+
+1. Avance : le travail ne fait que changer de moment ; les souterrains en 2 + 2 ont peu de temps morts (attente : 0,1 VBL
+   par image). Gain faible, sans coût. Branché aussi dans le module du jeu complet (table `ovl_t` : `son_attente`,
+   `son_avance_ms`, `son_prep`, `son_prep_arret`).
+2. Mi-fréquence (`_son_demi`, pris par `son_init` ; `son_k` doublé, donc les pas aussi) : une itération des boucles déroulées
+   calcule une trame et l'écrit deux fois (boucles `boucled`, `boucle1d`, `boucle0d` ; trames par 2 : `son_align`). Le
+   son est celui d'un mixage à 3129 Hz (rien au-dessus de 1,5 kHz, plus de repli) : à écouter
+   (`shots/son_p1_sans.wav`, `shots/son_p1_demi.wav`, `scripts/son.sh`). Pas compatible avec le mixeur préparé (`son_prep`
+   n'est pas appelé en mi-fréquence).
+3. Mixeur préparé dans un budget (`tools-py/make_sonprep.py --seul ADR` : seules ces notes préparées, `SP1M1A/B.BIN`,
+   `-DSON_PREP_F`, `-DSON_PREP_M`) : dès qu'une voix d'un côté reste au mixeur d'origine, le chemin mixte (mixeur
+   d'origine à une voix + la voix préparée ajoutée, trames par 4) coûte autant que les deux voix à l'ancienne. Il faudrait
+   tout le morceau (248 Ko de données). Écarté.
+
+Les dix parcours, % des images à 2 VBL et VBL par image (son avec avance) :
+
+| parcours | collé | collé + mi-fréq. | 2 + 2 | 2 + 2 + mi-fréq. |
+|---|---|---|---|---|
+| L1 | 97,6 %, 2,02 | 99,5 %, 2,00 | 64,4 %, 2,41 | 67,2 %, 2,35 |
+| G1 | 82,3 %, 2,18 | 90,6 %, 2,09 | 46,7 %, 2,57 | 57,7 %, 2,44 |
+| Z5 | 74,0 %, 2,27 | 81,0 %, 2,19 | 60,2 %, 2,41 | 73,7 %, 2,26 |
+| M1 | 53,9 %, 2,74 | 58,5 %, 2,61 | 53,5 %, 2,78 | 55,8 %, 2,65 |
+| D1 | 69,3 %, 2,32 | 78,1 %, 2,22 | 58,6 %, 2,55 | 63,8 %, 2,45 |
+| E1 | 57,4 %, 2,54 | 61,0 %, 2,40 | 52,5 %, 2,77 | 57,4 %, 2,56 |
+| R1 | 59,1 %, 2,67 | 63,9 %, 2,53 | 45,2 %, 2,96 | 52,7 %, 2,76 |
+| X1 | 99,7 %, 2,00 | 99,7 %, 2,00 | 85,4 %, 2,17 | 85,9 %, 2,15 |
+| J1 | 100 %, 2,00 | 100 %, 2,00 | 97,1 %, 2,03 | 97,1 %, 2,03 |
+| U1 | 99,6 %, 2,00 | 99,8 %, 2,00 | 99,4 %, 2,01 | 99,4 %, 2,01 |
+
+(variantes `SOUTRFD?` et `SOUT2PD?` : `-DSON_DEMI=1`, lettre du parcours.) Le 2 + 2 avec la mi-fréquence rejoint à peu près
+le moteur collé actuel sans elle.
+
+**Choix du propriétaire (2026-12-17, après écoute) : mi-fréquence dans tout le jeu 1 Mo** (`_son_demi` vaut 1 dès que
+`son.s` est assemblé avec `VOL_DEMI` : intro, plaine, souterrains, fin). `-DSON_DEMI=0` (plaine.cpp, souter.cpp) : l'ancien
+mixage, pour mesurer ; les variantes des tableaux ci-dessus l'ont gardé (`SOUT2PP0/P1/PX/QA/QB/QT`, parcours `SOUT2P??` et
+`SOUTRF??`). Plaine, deuxième forêt (`PLAINEPF` contre `PLAINEPH` à 6258 Hz) : 2,03 VBL par image au lieu de 2,06.

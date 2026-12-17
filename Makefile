@@ -262,6 +262,9 @@ $(HD)/PLAIN1MB.BIN: build/data/PLAINM8.BIN tools-py/compacte.py build/lzm
 # version 1 Mo des souterrains (souter.cpp -DSOUTER_1M) : fond en une version, sans code compile
 $(HD)/SOUTR1M.BIN: build/data/SOUTERR6.BIN build/data/souter_zones.bin tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py souter1m $< $@
+# (essai 2 + 2 plans : fond en vraie parallaxe ; aussi SO2PZ0-2.BIN)
+$(HD)/SOUTR2P.BIN: build/data/SOUTERR6.BIN build/data/souter_zones.bin tools-py/compacte.py build/lzm
+	$(PY) tools-py/compacte.py souter2p $< $@
 $(HD)/CHAT1M.BIN: build/data/CHATEAU.BIN build/data/chateau.h tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py souter1m $< $@
 $(HD)/JET1M.BIN: build/data/JETPACK.BIN build/data/chateau.h build/data/souter.h tools-py/compacte.py build/lzm
@@ -306,6 +309,20 @@ all: $(SOUT1M_VAR:%=$(HD)/%.PRG)
 $(HD)/SOUT1M%.PRG: $(BUILD_DIR)/src/var/SOUT1M%.prg
 	cp $< $@
 $(SOUT1M_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl build/data/souter.h \
+	build/data/chateau.h build/data/souter_tour.h
+# essai 2 + 2 plans des souterrains (souter.cpp -DSOUT2P) : jumelles des memes variantes de la version 4 Mo
+SOUT2P_VAR := $(basename $(notdir $(wildcard src/var/SOUT2P*.cpp)))
+all: $(SOUT2P_VAR:%=$(HD)/%.PRG) $(HD)/SOUTR2P.BIN
+$(HD)/SOUT2P%.PRG: $(BUILD_DIR)/src/var/SOUT2P%.prg
+	cp $< $@
+SOUTRF_VAR := $(basename $(notdir $(wildcard src/var/SOUTRF*.cpp)))
+all: $(SOUTRF_VAR:%=$(HD)/%.PRG)
+$(HD)/SOUTRF%.PRG: $(BUILD_DIR)/src/var/SOUTRF%.prg
+	cp $< $@
+# (le son de la version 1 Mo : tables des volumes pairs, comme le jeu)
+$(SOUT2P_VAR:%=$(BUILD_DIR)/src/var/%.tos) $(SOUTRF_VAR:%=$(BUILD_DIR)/src/var/%.tos): $(SON_1M)
+$(SOUT2P_VAR:%=$(BUILD_DIR)/src/var/%.tos) $(SOUTRF_VAR:%=$(BUILD_DIR)/src/var/%.tos): PROJECT_OBJ := $(subst $(BUILD_DIR)/src/son.o,$(SON_1M),$(PROJECT_OBJ))
+$(SOUT2P_VAR:%=$(BUILD_DIR)/src/var/%.o) $(SOUTRF_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/souter.cpp src/arbre.inl src/chateau.inl src/jetpack.inl build/data/souter.h \
 	build/data/chateau.h build/data/souter_tour.h
 build/data/SOUTER.BIN build/data/souter.h build/data/souter_tour.h: tools-py/make_souter.py tools-py/make_plaine.py
 	$(PY) tools-py/make_souter.py build/data

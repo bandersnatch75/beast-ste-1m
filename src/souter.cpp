@@ -53,6 +53,9 @@ AGT_MAIN;
 #ifndef SON_FREQ
 #define SON_FREQ 0								// 0 = 6258 Hz (choix du proprietaire pour la plaine), 1 = 12517 Hz
 #endif
+#ifndef SON_AVANCE
+#define SON_AVANCE 100							// son mixe d'avance dans les temps morts (ms ; comme le 4 Mo : docs/son-ste.md)
+#endif
 #ifndef COMPTEUR_ANIME
 #define COMPTEUR_ANIME 0						// bandeau : 1 = coeur anime (redessine a chaque image du coeur) ; 0 = fixe,
 #endif											//  comme la plaine (le bandeau n'est redessine qu'au changement d'energie)
@@ -158,6 +161,22 @@ static u32 *ctab;								// [variante 3][tuile][ligne 25] adresses des entrees
 static const u32 *lmask;						// [variante 3][tuile] : bit ly = ligne avec un pixel de tuile
 static u32 *cdeb;								// [variante 3][tuile][26] : debut du code de chaque ligne, sortie
 static u16 *cases;								// carte de travail : [colonne][rangee] tuile * 25, * 26, * 4
+#ifdef SOUT2P									// essai 2 + 2 plans (docs/version-1mo.md) : le fond (4 couleurs) dans les plans 0-1,
+// recopie a chaque image par le Blitter au decalage voulu, d'ou la vraie parallaxe avec une seule version du fond ; le
+// reste dans les places dont les plans 2-3 ne sont pas nuls. s2p_pl : place du fichier -> place (S2P_PLACES de compacte.py)
+static const u8 s2p_pl[16] = { 0, 5, 7, 11, 15, 6, 10, 14, 4, 1, 2, 3, 8, 12, 9, 13 };
+#define PL(k) s2p_pl[k]
+static const int S2P_LIGNE = 42 * 4;			// fond : [ligne 184][groupe 42] 2 plans (320 px, puis le debut repete)
+static u8 *fond2;
+#ifndef MODE_B2
+#define MODE_B2 1								// 1 : lignes sans tuile montrees depuis le ruban du fond seul
+#endif
+static const int FB_LIGNES = 150, FB_MARGE = 60;	// ruban du fond seul : lignes 0-149 de la fenetre, 168 octets par
+static s16 fen_qb;								//  ligne ; groupes de defilement ; colonne au pixel 0 de l'ecran
+static const u8 *gtypes;						// [tuile 256][groupe 2] code, premiere ligne, derniere + 1, 0 (s2p_types)
+#else
+#define PL(k) (k)
+#endif
 // jeux de tuiles : 0 l'arbre (zone 1), 1 le souterrain du puits (zones 2-3 ; blocs CARTE2...) ; zone_tuiles(k) met
 // les pointeurs ci-dessus sur le jeu k (tout est recompose)
 struct zone_t { const u8 *carte, *ttypes; const u32 *tdata; u32 *ctab; const u32 *lmask; u32 *cdeb; u16 *cases; const u16 *rang; };
@@ -221,11 +240,29 @@ extern "C"
 	extern void *vbl_suite, *vbl_cmd;
 	void son_init(u8 *image, const u8 *corrections, long nb, u8 *tampons, long frequence);
 	void son_vbl();
+	void son_attente();							// temps mort : un tick de son d'avance de plus (src/son.s)
+	extern u16 son_avance_ms;
+	void son_prep(u8 *fichier);
+	void son_prep_arret();
 	void son_musique(long n);
 	void son_bruitage(long code);
 	void son_fin();
 	void son_fondu();
 }
+#endif
+#if defined(SON_PREP_F) && SON						// (essai 1 Mo : mixeur prepare pour un morceau, notes choisies dans un budget
+static u8 *son_prep_f;							//  de memoire, tools-py/make_sonprep.py --seul ; les autres au mixeur d'origine)
+static void prep_suivre(s16 n)					// (avant son_musique(n))
+{
+	if (!son_prep_f)
+		return;
+	if (n == SON_PREP_M)
+		son_prep(son_prep_f);
+	else
+		son_prep_arret();
+}
+#else
+static inline void prep_suivre(s16) { }
 #endif
 // allocations : dans le jeu complet (SOUTER_MODULE), le tas a marque du jeu (mem_alloc : la plaine y est liberee
 // sous terre) ; seul, Malloc
@@ -282,6 +319,13 @@ extern "C"
 	void souter_pleins(const so_pleins_t *p);
 	void souter_tous(const so_pleins_t *p);
 	void souter_tous12(const so_pleins_t *p);
+#ifdef SOUT2P
+	struct so_fond2_t;
+	struct f2_scan_t;
+	void souter_fond2(const so_fond2_t *p);
+	void souter_f2_rangee(const f2_scan_t *p);
+	void souter_f2_colonne(const u8 *src, u8 *dst, long n);
+#endif
 	struct so_rangees_t;
 	void souter_rangees(const so_rangees_t *p);
 	void souter_segments(const so_segs_t *p);
@@ -324,12 +368,24 @@ static s16 tour_nb[TOUR_N];
 static u32 plans[SEGS_MAX][12];					// plan de chaque segment (11 tuiles + fin de segment)
 
 static char fichier_initiale;					// (S : l'arbre et le puits, C : le chateau, J : le jetpack)
+#ifdef SOUT2P
+#define SOUTR_FICHIER "SOUTR2P.BIN"
+#define SOUTZ_NOM "SO2PZ"
+#else
+#define SOUTR_FICHIER "SOUTR1M.BIN"
+#define SOUTZ_NOM "SOUTZ"
+#endif
 static bool charger(const char *nom)
 {
 	long taille;
 	fichier_initiale = nom[0];
-	nom = nom[0] == 'C' ? "CHAT1M.BIN" : nom[0] == 'J' ? "JET1M.BIN" : "SOUTR1M.BIN";
-	u8 *fond_m = (u8 *)alloc((s32)FOND_LIGNE * FH);	// (le fond : avant le fichier, dont la fin, le bloc FOND, est
+	nom = nom[0] == 'C' ? "CHAT1M.BIN" : nom[0] == 'J' ? "JET1M.BIN" : SOUTR_FICHIER;
+#ifdef SOUT2P
+	static const int FOND_OCTETS = S2P_LIGNE * FH;
+#else
+	static const int FOND_OCTETS = FOND_LIGNE * FH;
+#endif
+	u8 *fond_m = (u8 *)alloc(FOND_OCTETS);		// (le fond : avant le fichier, dont la fin, le bloc FOND, est
 	if (!fond_m)										//  rendue apres sa copie ; le miroir est lu a l'envers :
 		return false;									//  fond_bande)
 	dat = lire_fichier(nom, &taille);
@@ -340,7 +396,10 @@ static bool charger(const char *nom)
 																			//  borde, multiple de 4 octets)
 	fond = dat + offs[SO_FOND];
 	{											//  lignes, ce que la fenetre peut lire : ligne y0 mod 2 FH, puis FH lignes)
-		memcpy(fond_m, fond, (u32)FOND_LIGNE * FH);
+		memcpy(fond_m, fond, FOND_OCTETS);
+#ifdef SOUT2P
+		fond2 = fond_m;
+#endif
 #ifdef SOUTER_OVL								// (le bloc FOND, le dernier du fichier : rendu au tas)
 		mem_rendre((void *)fond);
 #elif !defined(SOUTER_MODULE)
@@ -391,13 +450,17 @@ static bool charger(const char *nom)
 		u8 *region = (u8 *)img_dat + pc[0];
 		paquets = true;
 		paquet_charge = -1;
-		memcpy(paquet_nom, nom[0] == 'C' ? "CHATZ" : "SOUTZ", 5);	// (CHATZ0.BIN... : le chateau, sans tuiles)
+		memcpy(paquet_nom, nom[0] == 'C' ? "CHATZ" : SOUTZ_NOM, 5);	// (CHATZ0.BIN... : le chateau, sans tuiles)
 		if (pc[3])								// (tuiles dans les paquets : le paquet en place a celles de son jeu au
 			for (s16 k = 0; k < 2; k++)			//  debut de la region)
 			{
 				zones[k].ttypes = region;
 				zones[k].rang = (const u16 *)(region + 12800);
 				zones[k].tdata = (const u32 *)(region + 12800 + 512);
+#ifdef SOUT2P
+				gtypes = region + 12800 + 512;
+				zones[k].tdata = (const u32 *)(region + 12800 + 512 + 2048);
+#endif
 			}
 	}
 	zone_k = -1;
@@ -667,16 +730,27 @@ static s16 nb_b, b_s[B_MAX], b_e[B_MAX];
 static s16 fen_q;								// colonne du fond au pixel 0 de l'ecran (mode B)
 #if FOND_COLLE
 static s16 fc_dy;
+#ifdef SOUT2P
+static const int FB_LIGNE = RUBAN_LIGNE;
+static inline u32 fondb_rangee(s16, s16 L) { return (u32)(L - Y_DECOR); }
+#else
+static const int FB_LIGNE = FOND_LIGNE;
 // mode B, fond colle : rangee du tampon du fond (fondb : le motif repete, FOND_PERIODE + FH lignes) montree a la ligne
 // d'ecran L (les lignes d'un segment B se suivent dans fondb)
 static inline u32 fondb_rangee(s16 y0, s16 L)
 {
 	return (u32)(((y0 + fc_dy + L - Y_DECOR) % FOND_PERIODE + FOND_PERIODE) % FOND_PERIODE);
 }
+#endif
 #else
 static inline u32 fondb_rangee(s16, s16 L) { return (u32)(L - Y_DECOR); }
 #endif
 
+#ifdef SOUT2P
+static const bool SAUVE_B = true;				// (le fond du ruban de fond est en 2 plans : sauve comme le reste)
+#else
+static const bool SAUVE_B = false;
+#endif
 static void heros_effacer(s16 b)
 {
 	s32 vers_fond = (s32)(fond - fondb[b]);
@@ -801,7 +875,11 @@ static void dessiner_image(s16 b, s16 cam, s16 y0, s16 img, s16 x, s16 y, s16 l0
 	s16 w = lw(e);
 	const u8 *plans = img_dat + ll(e + 4), *masque = img_dat + ll(e + 8);
 	s16 spas = 8 * w, mpas = 2 * (w + 2);		// (plans : w groupes par ligne ; masque : w + 2, les bords vides)
+#ifdef SOUT2P
+	s16 qq = fen_qb;
+#else
 	s16 qq = fen_q;
+#endif
 	s16 L = Y_DECOR + y, Lf = L + h;
 	if (L < Y_DECOR)							// (saut : coupe en haut de la fenetre)
 		L = Y_DECOR;
@@ -825,9 +903,9 @@ static void dessiner_image(s16 b, s16 cam, s16 y0, s16 img, s16 x, s16 y, s16 l0
 		{
 			px = qq + x;
 			glo = qq >> 4;
-			ligne = fondb[b] + FOND_LIGNE * (fondb_rangee(fen_y0, b_s[ib]) + (u32)(L - b_s[ib]));	// (comme la liste :
+			ligne = fondb[b] + FB_LIGNE * (fondb_rangee(fen_y0, b_s[ib]) + (u32)(L - b_s[ib]));	// (comme la liste :
 																								//  depuis le debut du segment)
-			pas = FOND_LIGNE;
+			pas = FB_LIGNE;
 		}
 		else
 		{
@@ -862,10 +940,10 @@ static void dessiner_image(s16 b, s16 cam, s16 y0, s16 img, s16 x, s16 y, s16 l0
 		pa.mpas = mpas;
 		pa.skew = s;
 		pa.tampon = masque_tampon;
-		pa.coul = coul;
+		pa.coul = coul < 0 ? coul : PL(coul);
 		pa.debut = i0 == 0;
 		u16 taille = (u16)(8 * pa.mots * n);
-		if ((!mb && d_sauve + taille > sauve[b] + SAUVE_TAILLE) || nb_traces[b] >= TRACES)	// (garde : la passe ne
+		if (((SAUVE_B || !mb) && d_sauve + taille > sauve[b] + SAUVE_TAILLE) || nb_traces[b] >= TRACES)	// (garde : la passe ne
 		{																					//  tient pas, pas dessinee)
 			L = z;
 			continue;
@@ -876,7 +954,7 @@ static void dessiner_image(s16 b, s16 cam, s16 y0, s16 img, s16 x, s16 y, s16 l0
 		t.nlongs = 2 * pa.mots;
 		t.n = n;
 		t.sauve = 0;
-		if (!mb)
+		if (SAUVE_B || !mb)
 		{
 			copie_rect(pa.dst, pas, d_sauve, 8 * pa.mots, t.nlongs, n);
 			t.sauve = d_sauve;
@@ -1201,6 +1279,187 @@ static void fond_suivre(s16 cam, s16 y0)
 }
 #endif
 
+#ifdef SOUT2P
+// fond de l'image (plans 0-1). Lignes ou la fenetre n'a aucun pixel de tuile (parmi les lignes 0-149 : segments B, b_s /
+// b_e) : montrees depuis un petit ruban du fond seul (fondb), que le defilement materiel decale ; il n'y a qu'une colonne a
+// y ecrire tous les 16 px du fond. Autres lignes : recopiees dans le ruban par le Blitter (souter_fond2,
+// src/compo_sout.s), sauf si le fond y est deja a sa place (camera immobile : les objets sont effaces avec leur fond)
+struct f2_liste_t { s16 lo, hi; u8 reste[4 + 11 * 12 + 21 * 10 + 2]; };	// (compo_sout.s : FC_xx)
+struct f2_scan_t { const u8 *gt, *td; const u16 *rang; const u8 *col; f2_liste_t *out; s16 imp, libre; };
+struct f2_morceau_t { const f2_liste_t *lis; u8 *dst; const u8 *src; s16 n, ly; };
+struct so_fond2_t { s16 nb, s; f2_morceau_t r[2 * B_MAX + 12]; };
+static const int B2_MIN = 16;					// (une entree de liste : ~800 cycles par VBL)
+static bool f2_ok[NB_TAMPONS];
+static bool fb_ok[NB_TAMPONS];
+static void fondb_suivre(s16 b, s16 fcol)		// ruban du fond seul : colonnes entrees depuis la derniere image du tampon
+{
+	static s16 a_k[NB_TAMPONS], a_g[NB_TAMPONS];
+	s16 g = fcol >> 4, d = (s16)(g - a_g[b]), k;
+	if (d > 10)
+		d -= 20;
+	if (d < -10)
+		d += 20;
+	k = a_k[b] + d;
+	s16 ja, jz;									// colonnes [ja, jz) de la fenetre a ecrire
+	if (!fb_ok[b] || d > 3 || d < -3 || k < 0 || k > FB_MARGE)
+	{
+		k = FB_MARGE / 2;
+		ja = 0;
+		jz = NG;
+	}
+	else if (d >= 0)
+	{
+		ja = NG - d;
+		jz = NG;
+	}
+	else
+	{
+		ja = 0;
+		jz = -d;
+	}
+	for (s16 j = ja; j < jz; j++)
+		souter_f2_colonne(fond2 + 4 * (g + j), fondb[b] + 8 * (k + j), FB_LIGNES);
+	fb_ok[b] = true;
+	a_k[b] = k;
+	a_g[b] = g;
+	fen_qb = 16 * k + (fcol & 15);
+}
+
+static void fond2_dessiner(s16 b, s16 cam, s16 y0, s16 fcol)
+{
+	static s16 a_cam[NB_TAMPONS], a_y[NB_TAMPONS], a_f[NB_TAMPONS];
+	static u16 a_v[NB_TAMPONS];
+	static f2_liste_t lis[9];					// listes des rangees rg0 a rg0 + 8 (lis[rangee % 9])
+	static s16 l_rg[9], l_w0 = -1000;
+	static u16 l_v;
+	nb_b = 0;
+	bool sans_b = false, expl = false;
+#if LOGIQUE
+	if (a_puits || ch_noir)						// (fond noir : deja la, ecrit avec les groupes qui entrent)
+	{
+		f2_ok[b] = false;
+		return;
+	}
+	sans_b = t_bord != 0;						// (teleporteur : image decalee, tout dans le ruban)
+	expl = g_expl != 0;
+#endif
+	s16 w0 = cam >> 4, cf = (s16)((16 * w0 - cam + fcol + 640) % 320);	// colonne du fond au debut du groupe w0
+	s16 rg0 = y0 / 25, ly0 = y0 - 25 * rg0, nr = (s16)((ly0 + FH + 24) / 25);
+	if (l_w0 != w0 || l_v != decor_ver)
+		for (s16 k = 0; k < 9; k++)
+			l_rg[k] = -1;
+	l_w0 = w0;
+	l_v = decor_ver;
+	static f2_scan_t sc;
+	for (s16 r = rg0; r < rg0 + nr; r++)
+	{
+		s16 k = r % 9;
+		if (l_rg[k] == r)
+			continue;
+		l_rg[k] = r;
+		sc.gt = gtypes;
+		sc.td = (const u8 *)tdata;
+		sc.rang = rang;
+		sc.col = carte + (w0 >> 1) * SO_RANGEES + r;
+		sc.out = &lis[k];
+		sc.imp = w0 & 1;
+		PROF(4, souter_f2_rangee(&sc));
+	}
+	PROF(6, fondb_suivre(b, fcol));
+	// segments B
+#if MODE_B2
+	if (expl)									// explosion : lignes 0-149 de la fenetre, le fond seul
+	{
+		nb_b = 1;
+		b_s[0] = Y_DECOR;
+		b_e[0] = Y_DECOR + EB_SOL;
+	}
+	else if (!sans_b)
+	{
+		static const s16 FIN_B = Y_DECOR + FB_LIGNES;
+		s16 s0 = Y_DECOR, der = Y_DECOR, L = Y_DECOR - ly0;	// s0 : debut de la suite de lignes sans tuile ; L : ligne de
+		for (s16 r = rg0; r <= rg0 + nr; r++, L += 25)		//  l'ecran de la ligne 0 de la rangee
+		{
+			s16 eb, suite;
+			if (r < rg0 + nr)
+			{
+				const f2_liste_t &l = lis[r % 9];
+				if (l.hi == 0)					// (aucun pixel)
+					continue;
+				eb = L + l.lo;
+				suite = L + l.hi;
+			}
+			else
+				eb = suite = H;
+			if (eb > FIN_B)
+				eb = FIN_B;
+			s16 sb = s0;
+			s0 = suite > Y_DECOR ? suite : Y_DECOR;
+			while (proche(sb, der) || proche(sb, BANDES_Y[0]) || proche(sb, BANDES_Y[1]))
+				sb++;
+			while (proche(eb, BANDES_Y[0]) || proche(eb, BANDES_Y[1]))
+				eb--;
+			if (eb - sb < B2_MIN || nb_b == B_MAX)
+				continue;
+			b_s[nb_b] = sb;
+			b_e[nb_b++] = eb;
+			der = eb;
+		}
+	}
+#endif
+#ifndef SANS_SAUT
+	if (f2_ok[b] && a_cam[b] == cam && a_y[b] == y0 && a_f[b] == fcol && a_v[b] == decor_ver && !expl)
+		return;
+#endif
+	f2_ok[b] = !expl && !sans_b;
+	a_cam[b] = cam;
+	a_y[b] = y0;
+	a_f[b] = fcol;
+	a_v[b] = decor_ver;
+	static so_fond2_t p;
+	p.s = cf & 15;
+	const u8 *src = fond2 + 4 * (cf >> 4);
+	s16 rg = rg0, ly = ly0, pos = (s16)(25 * (rg % 9) + ly), nb = 0, ib = 0;
+	for (s16 l = 0; l < FH; )					// l : ligne de la fenetre
+	{
+		s16 n = 25 - ly;
+		if (n > FH - l)
+			n = FH - l;
+		while (ib < nb_b && b_e[ib] - Y_DECOR <= l)
+			ib++;
+		bool mb = ib < nb_b && b_s[ib] - Y_DECOR <= l;
+		if (ib < nb_b)							// (jusqu'au prochain changement de mode)
+		{
+			s16 z = (mb ? b_e[ib] : b_s[ib]) - Y_DECOR - l;
+			if (n > z)
+				n = z;
+		}
+		if (!mb)
+		{
+			f2_morceau_t &r = p.r[nb++];
+			r.lis = &lis[rg % 9];
+			r.dst = ruban[b] + (u16)(RUBAN_LIGNE * pos) + 8 * w0;
+			r.src = src;
+			r.n = n;
+			r.ly = ly;
+		}
+		src += (u16)(S2P_LIGNE * n);
+		l += n;
+		pos += n;
+		if (pos == R)
+			pos = 0;
+		ly += n;
+		if (ly == 25)
+		{
+			ly = 0;
+			rg++;
+		}
+	}
+	p.nb = nb;
+	PROF(5, souter_fond2(&p));
+}
+#endif
+
 // fcol : colonne du fond au pixel 0 de l'ecran (0-319)
 static void composer_fenetre(s16 b, s16 cam, s16 y0, s16 fcol)
 {
@@ -1223,6 +1482,10 @@ static void composer_fenetre(s16 b, s16 cam, s16 y0, s16 fcol)
 	const u8 *fv_id = 0;
 #endif
 #if LOGIQUE
+#ifdef SOUT2P
+	fv = fond_noir;								// (les groupes qui entrent : sur du noir ; le fond : fond2_dessiner)
+	fv_id = 0;
+#endif
 	if (a_puits || ch_noir)						// le puits : fond noir (couleurs du playfield 2 noires) ; le chateau sans la
 	{											//  torche (obscurite)
 		fv = fond_noir;							// (1 Mo : une ligne nulle, relue : pas 0)
@@ -1354,11 +1617,21 @@ static void composer_fenetre(s16 b, s16 cam, s16 y0, s16 fcol)
 			k++;
 	}
 #endif
+#ifdef SOUT2P
+	if (!fc_complet)							// (cases visibles changees : leur fond aussi)
+		for (s16 k = 0; k < anim_n; k++)
+			if (anim_z[k] == zone_k && (anim_sale[k] & (1 << b)))
+			{
+				s16 c = (s16)(anim_i[k] / SO_RANGEES), r = (s16)(anim_i[k] % SO_RANGEES);
+				if (2 * c + 2 > w0 && 2 * c < w0 + NG && 25 * r + 25 > y0 && 25 * r < y0 + FH)
+					f2_ok[b] = false;
+			}
+#endif
 #if LOGIQUE
 	tuiles_animees_dessiner(b, w0, y0);
 #endif
 	nb_b = 0;
-#if LOGIQUE
+#if LOGIQUE && !defined(SOUT2P)
 	if (g_expl)									// explosion : les lignes 0-149 de la fenetre recoivent le fond seul (les
 	{											//  autres versions : en mode B) ; tout est recompose a l'image suivante
 		prec_w[b] = -1000;
@@ -1380,6 +1653,9 @@ static void composer_fenetre(s16 b, s16 cam, s16 y0, s16 fcol)
 			L += nb;
 		}
 	}
+#endif
+#ifdef SOUT2P
+	PROF(1, fond2_dessiner(b, cam, y0, fcol));
 #endif
 	PROF(8, heros_dessiner(b, cam, y0));
 	PROF(10, bandeau_dessiner(b));
@@ -1418,8 +1694,12 @@ static void preparer_liste(s16 b, s16 cam, s16 y0)
 	while (liste_armee == (u8 *)l) { }
 	s16 w0 = cam >> 4;
 	u8 hs_a = cam & 15, lw_a = hs_a ? 0 : 4;
+#ifdef SOUT2P
+	s16 qq = fen_qb;
+#else
 	s16 qq = fen_q;								// mode B : fond (version 0) a la colonne qq
-	u8 hs_b = qq & 15, lw_b = hs_b ? (FOND_LIGNE - 168) / 2 : (FOND_LIGNE - 160) / 2;
+#endif
+	u8 hs_b = qq & 15, lw_b = hs_b ? (FB_LIGNE - 168) / 2 : (FB_LIGNE - 160) / 2;
 	const u8 *fb = fondb[b] + 8 * (qq >> 4);
 #ifdef SOUTER_OVL
 	ev_t *ev = ovl_ev;
@@ -1449,8 +1729,8 @@ static void preparer_liste(s16 b, s16 cam, s16 y0)
 		e.f = E_VIDEO;
 		if (mode_b)
 		{
-			e.adr = (u32)fb + FOND_LIGNE * fondb_rangee(fen_y0, L);
-			e.pas = FOND_LIGNE;
+			e.adr = (u32)fb + FB_LIGNE * fondb_rangee(fen_y0, L);
+			e.pas = FB_LIGNE;
 			e.hs = hs_b;
 			e.lw = lw_b;
 			L = b_e[ib++];
@@ -1514,6 +1794,9 @@ static void preparer_liste(s16 b, s16 cam, s16 y0)
 	}
 	static so_liste_t sl;
 	sl.l = l;
+#ifdef SOUT2P
+	sl.libre = 1;								// (couleurs 1-7 dans leurs places 2 + 2)
+#endif
 	sl.ev = ev;
 	sl.n = n;
 	sl.pal1 = pal_b[b][1];
@@ -1544,18 +1827,20 @@ static void composer(s16 b, s16 cam, s16 y0, s16 fcol)
 	if (y0 > Y_MAX_B)
 		y0 = Y_MAX_B;
 #if FOND_COLLE
+#ifndef SOUT2P
 	fond_suivre(cam, y0);
 	fcol = (s16)(((cam + fc_dx) % 320 + 320) % 320);
+#endif
 #endif
 	for (s16 k = 0; k < 3; k++)					// couleurs des bandes de cette image
 	{
 		u16 *p = pal_b[b][k];
 		for (s16 c = 0; c < 16; c++)
-			p[c] = pal[c];
+			p[PL(c)] = pal[c];
 #if LOGIQUE
 		const u16 *a = apal + 7 * (eclair_blanc && k < 2 ? a_blanc : a_bandes[k]);	// (eclair : bandes 0-1 blanches)
 		for (s16 c = 0; c < 7; c++)
-			p[1 + c] = a[c];
+			p[PL(1 + c)] = a[c];
 #endif
 	}
 #if LOGIQUE
@@ -1571,14 +1856,14 @@ static void composer(s16 b, s16 cam, s16 y0, s16 fcol)
 		c = so_dyn[3];
 	if (c)
 	{
-		pal_bandeau[b][8] = c[0];
+		pal_bandeau[b][PL(8)] = c[0];
 		if (!a_chateau)							// (chateau : place 14 fixe, la couleur claire de l'arme)
-			pal_bandeau[b][14] = c[1];
+			pal_bandeau[b][PL(14)] = c[1];
 	}
 	if (a_chateau)
-		pal_bandeau[b][14] = pal[14];
+		pal_bandeau[b][PL(14)] = pal[14];
 	if (flash && !mort)							// heros touche : silhouette blanche (place 14, comme le pagne de la
-		pal_bandeau[b][FLASH_COUL] = 0xfff;		//  plaine) ; la 2e couleur de la creature l'est aussi, 5 ticks
+		pal_bandeau[b][PL(FLASH_COUL)] = 0xfff;		//  plaine) ; la 2e couleur de la creature l'est aussi, 5 ticks
 #endif
 #if LOGIQUE
 	tuiles_animees();
@@ -1617,7 +1902,7 @@ static void heros_tick(s16 dx, s16 dy)
 // camera libre : camera / 2
 static inline s16 fond_col(s16 cam)
 {
-#if FOND_COLLE
+#if FOND_COLLE && !defined(SOUT2P)
 	return (s16)(((cam % 320) + 320) % 320);	// (le fond suit le decor : colonne du groupe w0 multiple de 16)
 #elif LOGIQUE
 	(void)cam;
@@ -1735,12 +2020,21 @@ static bool tampons_allouer()
 	{
 		if (!b)
 		{
-			fond_noir = (u8 *)alloc(FOND_LIGNE);	// (1 Mo : une ligne, relue : so_pleins_t.pas = 0)
+			static const int NOIR = 11 * SO_RANGEES > FOND_LIGNE ? 11 * SO_RANGEES : FOND_LIGNE;	// (SOUT2P : aussi 11
+			fond_noir = (u8 *)alloc(NOIR);		//  colonnes de tuiles vides) ; (1 Mo : une ligne, relue : so_pleins_t.pas = 0)
 			if (!fond_noir)
 				return false;
-			memset(fond_noir, 0, FOND_LIGNE);
+			memset(fond_noir, 0, NOIR);
 		}
 		fondb[b] = 0;							// (1 Mo : pas de mode B)
+#ifdef SOUT2P
+		static const s32 FB_TAILLE = (s32)FB_LIGNES * RUBAN_LIGNE + 8 * (FB_MARGE + 2);
+		fondb[b] = (u8 *)alloc(FB_TAILLE);
+		if (!fondb[b])
+			return false;
+		memset(fondb[b], 0, FB_TAILLE);
+		fb_ok[b] = f2_ok[b] = false;
+#endif
 	}
 	for (s16 b = 0; b < NB_TAMPONS; b++)
 	{
@@ -1771,7 +2065,7 @@ static bool tampons_allouer()
 		static const u16 pb[8] = SO_BANDEAU_PAL;
 		for (s16 b = 0; b < NB_TAMPONS; b++)
 			for (s16 k = 0; k < 16; k++)
-				pal_bandeau[b][k] = k < 8 ? pb[k] : pal[k];
+				pal_bandeau[b][PL(k)] = k < 8 ? pb[k] : pal[k];
 	}
 	return true;
 }
@@ -1815,6 +2109,12 @@ static int souter_principal()
 #ifndef SOUTER_OVL
 	if (!tampons_allouer())
 		return echec("memoire insuffisante");
+#endif
+#if defined(SON_PREP_F) && SON
+	{
+		long t;
+		son_prep_f = lire_fichier(SON_PREP_F, &t);	// (absent ou memoire pleine : mixeur d'origine)
+	}
 #endif
 #ifndef SOUTER_MODULE
 	printf("memoire libre : %ld octets\r\n", (long)Malloc(-1));
@@ -1882,6 +2182,13 @@ static int souter_principal()
 		liste_pal0 = pal;
 		*(volatile u32 *)0xa0 = (u32)liste_vbl;
 #if SON
+		son_avance_ms = SON_AVANCE;
+#if defined(SON_DEMI) && !defined(SOUTER_OVL)
+		{
+			extern u16 son_demi __asm__("_son_demi");
+			son_demi = SON_DEMI;				// (essai : mixage a mi-frequence, src/son.s)
+		}
+#endif
 		son_init(son_image, son_corr, son_t_corr / 6, son_tampons, SON_FREQ);
 #ifdef SON_ESSAI								// (mesure : 1 = sans le lecteur, 2 = sans le mixage)
 		{
@@ -1889,6 +2196,7 @@ static int souter_principal()
 			son_essai = SON_ESSAI;
 		}
 #endif
+		prep_suivre(a_musique);
 		son_musique(a_musique);					// (morceau du depart : 1 dans l'arbre)
 #ifdef PROFIL
 		vbl_suite = (void *)son_vbl_mesure;		// (profil : son_vbl chronometre)
@@ -1951,7 +2259,12 @@ static int souter_principal()
 #else
 			{
 				u32 ta = prof_temps();
-				while ((s16)(vbl_prec - g_vbl) < 2) { }
+				while ((s16)(vbl_prec - g_vbl) < 2)
+				{
+#if SON && SON_AVANCE
+					son_attente();				// (temps mort : le son d'avance)
+#endif
+				}
 				prof[11] += prof_temps() - ta;
 			}
 			s16 ticks = (s16)(vbl_prec - g_vbl);
@@ -2113,6 +2426,7 @@ static int souter_principal()
 #if SON
 		if (souter_sortie == SORTIE_MORT)		// jingle de mort ($2a1a4), dans l'ecran de jeu (comme ecran_fin de la
 		{										//  plaine : morceau 0 de la banque, 175 VBL)
+			prep_suivre(0);
 			son_musique(0);
 			for (s16 n = 0; n < 175; n++)
 			{
@@ -2133,6 +2447,7 @@ static int souter_principal()
 		vbl_cmd = 0;							// (le module va etre libere)
 #if SON
 		vbl_suite = 0;
+		prep_suivre(-1);
 		son_fin();
 #endif
 		so_param->sortie = souter_sortie != SORTIE_AUCUNE ? souter_sortie : SORTIE_ECHAP;
@@ -2144,6 +2459,7 @@ static int souter_principal()
 		vbl_cmd = 0;							// (le module va etre libere)
 #if SON
 		vbl_suite = 0;
+		prep_suivre(-1);
 		son_fin();
 #endif
 		liste_arret();

@@ -64,6 +64,7 @@ static void musique(s16 n)
 {
 	a_musique = n;
 #if SON
+	prep_suivre(n);
 	son_musique(n);
 #endif
 }

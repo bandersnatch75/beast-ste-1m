@@ -45,6 +45,10 @@ struct ovl_t									// fourni par le jeu
 	void (*clavier_suivi)();					// (src/clavier.s)
 	const u8 *mega_ste;							// (pas de ports joypad : src/joypad.h)
 	u16 *liste_tours;							// (comme liste_delai)
+	void (*son_attente)();						// (src/son.s : son d'avance dans les temps morts)
+	u16 *son_avance_ms;
+	void (*son_prep)(u8 *fichier);				// (mixeur prepare)
+	void (*son_prep_arret)();
 };
 
 struct ovl_exports_t							// fourni par le module
@@ -64,6 +68,10 @@ extern ovl_t *ovl;
 #define son_bruitage (ovl->son_bruitage)
 #define son_fin (ovl->son_fin)
 #define son_fondu (ovl->son_fondu)
+#define son_attente (ovl->son_attente)
+#define son_avance_ms (*ovl->son_avance_ms)
+#define son_prep (ovl->son_prep)
+#define son_prep_arret (ovl->son_prep_arret)
 #define liste_vbl (ovl->liste_vbl)
 #define liste_arret (ovl->liste_arret)
 #define liste_rien (ovl->liste_rien)

@@ -367,6 +367,10 @@ extern "C"
 	void son_musique(long n);
 	void son_bruitage(long code);
 	void son_fin();
+	void son_attente();
+	extern u16 son_avance_ms;
+	void son_prep(u8 *fichier);
+	void son_prep_arret();
 	void boucle_etalon(long n);
 	extern u8 *liste_active;
 	extern u8 * volatile liste_attente;
@@ -3567,6 +3571,12 @@ static void plaine_activer()
 	liste_pal0 = pal;
 	*(volatile u32 *)0xa0 = (u32)liste_vbl;		// VBServiceVec : appele par le VBL d'AGT
 #if SON
+#ifdef SON_DEMI
+	{
+		extern u16 son_demi __asm__("_son_demi");
+		son_demi = SON_DEMI;					// (mesure : 0 = mixage a 6258 Hz ; defaut du 1 Mo : mi-frequence, src/son.s)
+	}
+#endif
 	son_init(son_image, son_corr, son_t_corr / 6, son_tampons, SON_FREQ);
 #if !ECRANS
 	son_musique(musique);						// musique du depart (2 ; 3 : variante placee en zone 4)
@@ -3664,7 +3674,7 @@ static void mem_rendre(void *p)					// (module : la fin de sa derniere allocatio
 static ovl_t ovl_table = { mem_alloc, mem_rendre, son_init, son_vbl, son_musique, son_bruitage, son_fin, son_fondu, liste_vbl,
 	liste_arret, liste_rien, liste_mste, boucle_etalon, prof_temps, prof_demarrer, &liste_active, &liste_attente,
 	&liste_rythme, &liste_pal0, &liste_armee, liste_hist, &vbl_suite, &g_vbl, &joy1, key_states, &liste_delai, 0, &vbl_cmd, disque_attendre,
-	clavier_suivi, &bMegaSTE, &liste_tours };
+	clavier_suivi, &bMegaSTE, &liste_tours, son_attente, &son_avance_ms, son_prep, son_prep_arret };
 static u8 *ovl_etat, *ovl_base;					// etat garde, et adresse du module quand il a ete pris
 static u32 ovl_etat_n;
 static bool ovl_etat_ok, ovl_nouvelle = true, ovl_cle2;
