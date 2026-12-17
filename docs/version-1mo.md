@@ -326,6 +326,7 @@ Etat de depart (`BEAST1MJ`, 4 Mo) : programme 226 Ko (souterrains : 46 Ko de cod
 (plaine seule : 780) ; sur 1 Mo, TOS 1.62 : 689 Ko libres au lancement ; l'intro demande 1,7 Mo.
 
 ## Ecran de titre dans la region des images de zone
+(Depuis le 2026-12-17 : autre contenu, voir "Ecran de titre anime" a la fin ; la region sert toujours.)
 Pas d'ennemis ni de creatures sur l'ecran de titre : ses donnees (TITREL.BIN, bandeau, menu, lune, dirigeable, palettes
 du titre et du jeu) sont chargees en y entrant (`charger_titre`, depuis `titre_entrer`) dans la region des images de
 zone (`region_deb`-`region_fin`, decalage en tete de OBJZ0.BIN ; `alloc` y prend quand `region_pos` est mis) ; en
@@ -663,3 +664,27 @@ seuls) reste dans `BEAST1A.PRG`, pour comparer (et `BEASTZE*`).
 Verifie sous Hatari : zone 10, 8 images figees identiques au pixel a la version 4 Mo en 2 + 2 ; arbre (plusieurs allers-retours), chateau,
 jetpack, zone 10 jusqu'au boss, "Congratulations", titre, mort et nouvelle partie ; disquettes sous TOS 1.62 (`BEAST1DQ`, `DJ`, `DP`,
 changements de disquette). Non verifie : sortie de la zone 9 vers la zone 10 d'un seul tenant, vraie machine.
+
+### Ecran de titre anime (2026-12-17, demande du proprietaire)
+Celui de la version 4 Mo (beast-ste, docs/ecrans-ste.md) : nuages qui defilent sous le logo, gros dirigeable mobile, grand arbre a sa
+taille d'origine (il passe derriere le logo), plus de lune ; logo en 3 couleurs. `TITRE2P` (= ECRANS et PP2P ; `BEAST1A` garde l'ancien),
+`src/titre2p.inl`, donnees `TITRE1M.BIN` (`tools-py/make_titre1m.py` : 37 Ko, 9,6 Ko sur le disque, a la place de TITREL.BIN et
+FONDH1M.BIN). Differences avec la version 4 Mo :
+- Pas de copie du decor (ARBRE2P.BIN, 29 Ko) : celui du jeu est deja dans les plans 0-1 ; seule sa palette change (places 4-15).
+- Deux tampons d'image au lieu de trois : une image en retard se voit tout de suite, il a donc fallu gagner sur les pointes.
+
+| ecran de titre (2000 ticks, son, STE 8 MHz, Hatari) | a 2 VBL | 3 VBL |
+|---|---|---|
+| ancien titre, mur en 4 plans (V0.5.1) | 67 % | 286 |
+| ancien titre, mur en 2 + 2 plans | 100 % | 0 |
+| anime, code de la version 4 Mo | 87 % | 124 |
+| + menu sans systeme d'objets (`menu_2p`, decalages faits d'avance), effacements partiels | 98,3 % | 17 |
+| + haut de l'arbre par `dirigeable_2p` (decalages faits d'avance) | **100 %** (997 / 997) | 0 |
+| idem + 10 000 / 20 000 cycles par image (`-DTITRE_CHARGE=n`) | 99,7 % / 95 % | |
+| idem, 20 000 ticks : TOS 1.62 / 2.06 | 99,8 % / 99,7 % | 21 / 26 |
+
+Memoire : 100 Ko des 133 de la region des images de zone ; marge du tas inchangee (70,5 / 45,2 Ko, TOS 1.62 / 2.06). Liste d'affichage :
+780 mots sur 1 280. Disquette 1 : 703 Ko. Place du dirigeable : tiree des compteurs de temps a chaque affichage (pas de BEAST.RND).
+Corrige au passage, comme beast-ste : Echap sur l'ecran du marais laissait ensuite le mur visible en foret.
+Verifie sous Hatari : titre, marais, partie, mort, titre (`BEAST1MM`) ; Echap au marais (`BEAST1TE`) ; fin du jeu (`BEAST1MP`) ; difficulte au
+clavier ; disquette sous TOS 1.62 ; Mega STE sous TOS 2.06. Mesures : `BEAST1TM`, `TP` (profil), `TL` (liste). Non verifie : vraie machine.

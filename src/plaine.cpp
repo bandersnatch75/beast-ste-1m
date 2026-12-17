@@ -234,6 +234,10 @@ static const s16 NA_MAX = NA_P > NA_F ? NA_P : NA_F;
 #define ENERGIE_DEPART 20						// $382d6 ; 8 : mort au premier coup (test)
 #endif
 
+#ifndef TITRE2P
+#define TITRE2P (ECRANS && PP2P)				// ecran de titre anime, en 2 + 2 plans (src/titre2p.inl)
+#endif
+
 static const int H = 200;
 static const int AP_H = 175;					// lignes du premier plan (7 rangees de 25)
 static const int NG = 21;						// groupes par ligne du ruban (320 px + 1 pour le defilement fin)
@@ -397,6 +401,10 @@ static s16 bande_de[H];							// ligne -> bande
 static s16 bandeau_h = BANDEAU;					// lignes du bandeau fixe : BANDEAU en jeu, plus sur l'ecran de titre
 static s16 titre_ciel;							// ecran de titre : lignes bandeau_h a titre_ciel - 1 en mode B (pas de
 												//  premier plan, comme l'attract mode de l'original)
+#if TITRE2P
+static u16 t2_ciel_base;						// position du ciel du titre (un pas par tick, modulo sa periode)
+static s16 t2_ciel_h;							// lignes du ciel qui la suivent (titre : 0 a TITRE_BANDE - 1 ; 0 en jeu)
+#endif
 static bool finale;								// zone 10 (src/finale.inl) : OBJFIN.BIN et la palette PALPF chargees
 static bool en_titre;							// ecran de titre (ECRANS) : pas de heros ni de compteur
 
@@ -2858,6 +2866,10 @@ static void composer(s16 b, s32 camera_jeu)
 	{
 		s16 y0 = bandes_y0[k], y1 = bandes_y0[k + 1];
 		s16 o = (s16)decalage16(k, base);
+#if TITRE2P
+		if (en_titre && y1 <= t2_ciel_h)		// ciel du titre : sa propre horloge
+			o = (s16)decalage16(k, t2_ciel_base);
+#endif
 #ifdef ANCRES
 		// essai (version 1 Mo, docs/version-1mo.md) : dans chaque intervalle de cameras [a, b] (un decor du premier plan
 		// a l'ecran : la foret de gauche, le chateau), les bandes des lignes 0-174 ne sont plus en parallaxe : elles avancent
@@ -3447,7 +3459,7 @@ static const char *plaine_charger(const char *ecran = 0)
 		return "OBJETS.BIN : lecture impossible";
 	MEM_TRACE("objets charges");
 	CHRONO_PAS("objets charges");
-#if ECRANS
+#if ECRANS && !TITRE2P
 	for (s16 k = 0; k < 16 * BANDEAU; k++)		//  zone ; ici : les lignes du bandeau de la palette d'origine, que le jeu
 		pal_bandeau0[k] = pal[k];				//  remplace)
 #endif

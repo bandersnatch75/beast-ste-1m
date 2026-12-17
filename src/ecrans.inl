@@ -1090,6 +1090,14 @@ static void charg_vbl()
 #ifdef CHARG_AUTO
 	if (v == CHARG_AUTO)						// (test : fin apres CHARG_AUTO VBL)
 		charg.fini = true;
+#ifdef CHARG_ECHAP
+	static bool echap_fait = false;				// (test : Echap sur le premier ecran)
+	if (charg.fini && !echap_fait)
+	{
+		echap_fait = true;
+		charg.partie = false;
+	}
+#endif
 #endif
 	if (!key_states[1])
 		charg.echap = true;
@@ -1282,11 +1290,14 @@ static bool disque_attendre()
 
 #include "titre.h"
 
+#if !TITRE2P
 static u8 *titre_logo;							// TITREL.BIN (make_ecrans.py)
 static u8 *titre_bande;							// bandeau fixe : TITRE_BANDE lignes de 160 octets
 static u8 *titre_fondh;							// (1 Mo) lignes 0 a FOND_Y0 - 1 du fond (FONDH1M.BIN)
-static u16 *pal_origine, *pal_jeu;				// palette des lignes 0-174 : d'origine, en jeu
+static u16 *pal_origine;						// palette des lignes 0-174 : d'origine
 static u16 pal_bandeau0[16 * BANDEAU];			// (1 Mo) lignes du bandeau de la palette d'origine (le reste : celle du jeu)
+#endif
+static u16 *pal_jeu;							// palette des lignes 0-174 en jeu
 static u8 *bandeau_jeu[NB_TAMPONS];
 #ifndef DIFFICULTE
 #define DIFFICULTE 0							// (-DDIFFICULTE=n : au lancement, 0 Normal, 1 Easy, 2 Story ; variantes sans titre)
@@ -1320,12 +1331,15 @@ static const s16 diff_bonus[3] = { 0, 10, 30 };
 // h = $e0 (l'original : $d8 et $dc, x = 304 et 312, caches par la fenetre de 288 px de l'Amiga ; le STE montre 320 px)
 static const s16 ARBRE_H0 = 0xe0, ARBRE_P0 = 400, ARBRE_HP = 0xe0, ARBRE_P = 125;
 static s16 arbre_h, arbre_p;
-static u8 arbre_e[OB_ENTREE], menu_e[2][OB_ENTREE];			// entrees d'objet (format de make_objets.py) ; menu : texte, version
+#if !TITRE2P
+static u8 arbre_e[OB_ENTREE], menu_e[2][OB_ENTREE];	// entrees d'objet (format de make_objets.py) ; menu : texte, version
 static const u8 *arbre_base;
 static s16 arbre_y;
 static const u16 *arbre_coul;					// 3 couleurs (places 9-11 sous le bandeau)
-static const s16 MENU_PLACE = 12;				// texte du menu sous le bandeau : place libre (pas de premier plan), gris
+#endif
+static const s16 MENU_PLACE = TITRE2P ? 4 : 12;				// texte du menu sous le bandeau : place libre (pas de premier plan), gris
 static const u16 MENU_GRIS = 0xccc;				//  999 comme beast-falcon (mot STE : bit de poids faible en bit 3)
+#if !TITRE2P
 // lune (beast-falcon dessiner_ciel) : fixe, dans le bandeau, derriere les nuages (sur le bleu du ciel seulement) et le
 // logo ; couleurs : les places 1-8 les plus proches sur chaque ligne ; dessinee une fois. (Dirigeables : pas pour
 // l'instant : les redessiner dans le bandeau a chaque pas coutait trop, docs/ecrans-ste.md.)
@@ -1338,13 +1352,20 @@ static ciel_obj_t lune, gros;
 // la couleur dominante, elle changeait sur des lignes consecutives : entrees de liste trop proches, image decalee)
 static inline bool place8_libre(s16 y) { return y >= gros.y && y < gros.y + gros.h; }
 static u8 bleu[TITRE_BANDE];					// place du bleu du ciel de chaque ligne du bandeau
+#endif
+
 static const s16 MENU_W = 20, MENU_H = 9;		// (largeur maximale en groupes)
+#if !TITRE2P
 static u8 *menu_obj[2];
+#endif
 static u8 (*menu_pix)[16 * MENU_W];				// (1 Mo) brouillon du texte du menu (titre_menu)
 static s16 menu_y, menu_x[2];
 
+#if !TITRE2P
 static inline u16 tl_mot(s16 k) { return *(const u16 *)(titre_logo + 2 * k); }
+#endif
 
+#if !TITRE2P
 static void entree_objet(u8 *e8, s16 w, s16 h, u32 o_masque, u32 o_plans)
 {
 	u16 *e = (u16 *)e8;
@@ -1355,8 +1376,12 @@ static void entree_objet(u8 *e8, s16 w, s16 h, u32 o_masque, u32 o_plans)
 		*(u32 *)&e[4 + 2 * z] = o_plans;
 	e[12] = e[13] = 0;							// (pas de recadrage : dx, dy)
 }
+#endif
 
 static bool titre_pret;							// (1 Mo) deja lu au lancement, sous le tableau de l'intro (AGT_EntryPoint)
+#if TITRE2P
+#include "titre2p.inl"
+#else
 static bool charger_titre()
 {
 	long t;
@@ -1499,6 +1524,8 @@ static inline void ciel_poser(const ciel_obj_t &co, s16 x, s16 y, s16 g, u16 *p)
 		p[pp] = (u16)((p[pp] & ~m) | (o[1 + pp] & m));
 }
 
+#endif
+
 // menu (texte bord de noir, police 5 x 7) -> deux objets a la largeur des textes (lignes de w + 2 groupes, le premier
 // vide), places comme sur beast-falcon : le selecteur au centre (ligne menu_y, sur les montagnes), la version a droite
 // 10 lignes plus bas (beast-falcon : en bas a droite, sur l'herbe, ou les objets ne vont pas ici)
@@ -1539,6 +1566,9 @@ static void titre_menu()
 						}
 			}
 		}
+#if TITRE2P
+		t2_menu_texte(i, pix, w);
+#else
 		u16 *m = (u16 *)menu_obj[i], *pl = m + MENU_H * (w + 2);
 		for (s16 y = 0; y < MENU_H; y++)
 			for (s16 g = 0; g < w + 2; g++)
@@ -1562,10 +1592,12 @@ static void titre_menu()
 						*pl++ = p4[pp];
 			}
 		entree_objet(menu_e[i], w, MENU_H, 0, 2L * MENU_H * (w + 2));
+#endif
 		menu_x[i] = (s16)(xs[i] - 1);
 	}
 }
 
+#if !TITRE2P
 // le ciel (fond0, decalage 0), la lune et le logo dans le bandeau fixe ; bleu du ciel de chaque ligne : sa couleur la
 // plus frequente
 static void titre_bandeau()
@@ -1667,6 +1699,7 @@ static void titre_palette()
 		pal0_titre[k] = pw[k];
 	preparer_palette();
 }
+#endif
 
 static void jeu_palette()
 {
@@ -1692,6 +1725,7 @@ static void mur_toujours(bool v)				// mur visible meme en foret (ecran de titre
 static void titre_entrer()
 {
 	finale_quitter();							// (zone 10 : la plaine de la zone 0 relue)
+	bool deja = en_titre;						// (Echap sur l'ecran du marais : deja au titre, titre_sortir pas appele)
 	if (!titre_pret)
 		charger_titre();						// (1 Mo : dans la region des images de zone)
 	else										// (lu au lancement, avant plaine_activer, qui ecrit la palette du bandeau
@@ -1700,14 +1734,21 @@ static void titre_entrer()
 	titre_pret = false;
 	ticks_jeu = 0;
 	en_titre = true;
+#if TITRE2P
+	bandeau_h = t2->lh;							// (lignes t2->lh a TITRE_BANDE - 1 : mode B, le ciel d'origine)
+	t2_ciel_h = TITRE_BANDE;
+	t2_ciel_base = (u16)(TITRE_CAM0 / 2 % t2_per);
+#else
 	bandeau_h = TITRE_BANDE;
-	titre_ciel = AP_H;
 	for (s16 b = 0; b < NB_TAMPONS; b++)
 		bandeau[b] = titre_bande;
+#endif
+	titre_ciel = AP_H;
 	titre_bandeau();
 	titre_menu();
 	titre_palette();
-	titre_mur_foret = mur_foret;
+	if (!deja)									// (sinon l'etat force du titre etait garde : mur visible en foret ensuite)
+		titre_mur_foret = mur_foret;
 	mur_toujours(true);
 	plans_deja = false;
 	structure_ver++;
@@ -1744,6 +1785,9 @@ static void titre_sortir()
 	en_titre = false;
 	bandeau_h = BANDEAU;
 	titre_ciel = 0;
+#if TITRE2P
+	t2_ciel_h = 0;
+#endif
 	for (s16 b = 0; b < NB_TAMPONS; b++)
 		bandeau[b] = bandeau_jeu[b];
 	if (pal_jeu)
@@ -1767,6 +1811,9 @@ static s16 titre_tick(u8 j)
 	cam += 2;									// le fond : un pas de marche a droite (sub_2f840)
 	if (cam >= TITRE_CAM_FIN)					// (avant la zone 4 : retour d'un multiple de la periode du decor
 		cam -= titre_retour;					//  visible : pas de saut)
+#if TITRE2P
+	t2_tick();
+#endif
 	if (arbre_p)								// grand arbre ($33ae8)
 		arbre_p--;
 	else

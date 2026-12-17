@@ -147,8 +147,8 @@ disquettes: build/disquettes/BEAST1M1.ST
 build/disquettes/BEAST.PRG: $(HD)/BEAST1M.PRG tools-py/compacte_prg.py src/lzm.s build/lzm
 	@mkdir -p '$(@D)'
 	$(PY) tools-py/compacte_prg.py $< $@
-build/disquettes/BEAST1M1.ST: build/disquettes/BEAST.PRG tools-py/disquettes.py $(PROGS) $(HD)/PLAIN2P.BIN $(HD)/OBJ2P1M.BIN \
-	$(HD)/OBJP0.BIN $(HD)/OBJP4.BIN $(HD)/PLFIN2P.BIN $(HD)/OBJF2P1M.BIN
+build/disquettes/BEAST1M1.ST: build/disquettes/BEAST.PRG tools-py/disquettes.py $(PROGS) $(HD)/TITRE1M.BIN $(HD)/PLAIN2P.BIN $(HD)/OBJ2P1M.BIN \
+	$(HD)/OBJP0.BIN $(HD)/OBJP4.BIN $(HD)/PLFIN2P.BIN $(HD)/OBJF2P1M.BIN $(HD)/TITRE1M.BIN
 	$(PY) tools-py/disquettes.py build/disquettes:$(HD) build/disquettes
 $(HD)/DISQUE.BIN: build/data/DISQUE.BIN
 	cp $< $@
@@ -246,6 +246,9 @@ all: $(PP2P_VAR:%=$(HD)/%.PRG) $(HD)/PLAIN2P.BIN $(HD)/OBJ2P1M.BIN $(HD)/PLFIN2P
 $(PP2P_VAR:%=$(BUILD_DIR)/src/var/%.o): $(SRC_H) src/plaine.cpp src/jeu.inl build/data/plaine.h build/data/objets.h build/data/objets2p.h build/data/finale2p.h
 $(HD)/PLAIN2P.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN build/data/PP2P.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py plaine1mp $< $@ build/data/MUR2P.BIN build/data/PP2P.BIN
+# ecran de titre anime (src/titre2p.inl)
+build/data/TITRE1M.BIN: tools-py/make_titre1m.py tools-py/make_titre2p.py tools-py/make_mur2p.py tools-py/make_ecrans.py build/data/PLAINM8.BIN build/data/TITREL.BIN
+	$(PY) tools-py/make_titre1m.py build/data $@
 $(HD)/PLFIN2P.BIN: build/data/PLAINM8.BIN build/data/MUR2P.BIN build/data/PP2P.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py plfin1mp $< $@ build/data/MUR2P.BIN build/data/PP2P.BIN
 $(HD)/OBJP0.BIN $(HD)/OBJP4.BIN: $(HD)/OBJ2P1M.BIN
@@ -265,7 +268,7 @@ $(HD)/JET1M.BIN: build/data/JETPACK.BIN build/data/chateau.h build/data/souter.h
 	$(PY) tools-py/compacte.py souter1m $< $@
 # (version disquettes : aussi les ecrans de chargement, le crane et l'ecran de fin du jeu, compresses : lus par
 # lire_dans, src/ecrans.inl)
-$(HD)/TITREL.BIN $(HD)/CRANE.BIN $(HD)/FELIC.BIN $(HD)/TABL16.BIN $(CHARG_BIN:%=$(HD)/%): $(HD)/%.BIN: build/data/%.BIN tools-py/compacte.py build/lzm
+$(HD)/TITREL.BIN $(HD)/TITRE1M.BIN $(HD)/CRANE.BIN $(HD)/FELIC.BIN $(HD)/TABL16.BIN $(CHARG_BIN:%=$(HD)/%): $(HD)/%.BIN: build/data/%.BIN tools-py/compacte.py build/lzm
 	$(PY) tools-py/compacte.py brut $< $@
 
 $(HD)/%.BIN: build/data/%.BIN

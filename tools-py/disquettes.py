@@ -19,7 +19,7 @@ COMMUNS = ["DISQUE.BIN"]
 DISQUES = {
     1: ["BEAST.PRG",                                                        # programme (BEAST1M.PRG compresse)
         "PSY.PCS", "REFL.PCS", "TITRE.PCS", "TABL16.BIN", "SONIN1M.BIN", "SONINTRO.COR",     # intro (tableau en 16 couleurs)
-        "TITREL.BIN", "FONDH1M.BIN",                                        # ecran de titre
+        "TITRE1M.BIN",                                                      # ecran de titre
         "PLAIN2P.BIN", "OBJ2P1M.BIN", "OBJP0.BIN", "OBJP4.BIN", "SONPL1M.BIN", "SONPLAIN.COR",  # plaine
         "CHMARAIS.BIN", "CHARBRE.BIN", "CHPUITE.BIN", "CHCHATE.BIN",        # ecrans : partie, entrees
         "CRANE.BIN"],                                                       # mort (sans la musique de fin)

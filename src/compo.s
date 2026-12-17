@@ -759,3 +759,294 @@ _retoucher_lignes:
 .rl_fin:
 	movem.l	(sp)+,d2-d7/a2-a6
 	rts
+
+; --------------------------------------------------------------
+; void ciel_2p(const ciel2_t *c) : ecran de titre (src/titre2p.inl) : nuages du bandeau du titre, plans 0-1, par le
+;   Blitter (decalage fin par le skew) ; plans 2-3 (logo) laisses. ciel2_t : w nombre de bandes, w (libre), puis par
+;   bande : l source (ciel 2 plans : 40 groupes de 4 octets par ligne, groupe du premier mot), l destination (bandeau,
+;   160 octets par ligne), w lignes, w decalage s (0-15 : pixels a gauche). Mode HOG, une ligne par transfert
+;   (~170 cycles : la liste d'affichage attend au plus ce temps, comme objets.s).
+; --------------------------------------------------------------
+C2_XI	=	$ffff8a20
+C2_YI	=	$ffff8a22
+C2_SRC	=	$ffff8a24
+C2_EM1	=	$ffff8a28
+C2_DXI	=	$ffff8a2e
+C2_DYI	=	$ffff8a30
+C2_DST	=	$ffff8a32
+C2_XC	=	$ffff8a36
+C2_YC	=	$ffff8a38
+C2_HOP	=	$ffff8a3a
+C2_CTRL	=	$ffff8a3c
+C2_SKEW	=	$ffff8a3d
+
+	.globl	_ciel_2p
+_ciel_2p:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.l	ARGS(sp),a6
+	move.w	(a6),d2				; bandes
+	subq.w	#1,d2
+	bmi	c2_fin
+	addq.l	#4,a6
+	moveq	#-1,d0
+	move.w	d0,C2_EM1.w
+	move.w	d0,C2_EM1+2.w
+	move.w	d0,C2_EM1+4.w
+	move.w	#4,C2_XI.w
+	move.w	#8,C2_DXI.w
+	move.w	#8,C2_DYI.w			; (19 x 8 + 8 = 160)
+	move.w	#20,C2_XC.w
+	move.w	#$0203,C2_HOP.w			; source seule, copie
+	lea	C2_YC.w,a5
+	lea	C2_CTRL.w,a4
+	move.w	#1,a2
+	move.w	#$c0,d0
+c2_bande:
+	move.l	(a6)+,a0			; source
+	move.l	(a6)+,a1			; destination
+	move.w	(a6)+,d3			; lignes
+	move.w	(a6)+,d4			; s
+	beq.s	c2_s0
+	moveq	#16,d5
+	sub.w	d4,d5
+	or.w	#$80,d5				; FXSR, skew 16 - s : (mot j << s) | (mot j + 1 >> 16 - s)
+	move.w	#80,d6				; 21 lectures : 20 x 4 + 80 = 160
+	bra.s	c2_plans
+c2_s0:	moveq	#0,d5
+	move.w	#84,d6				; 20 lectures : 19 x 4 + 84
+c2_plans:
+	move.b	d5,C2_SKEW.w
+	move.w	d6,C2_YI.w
+	moveq	#1,d7				; plan 0, puis 1
+c2_plan:
+	move.l	a0,C2_SRC.w
+	move.l	a1,C2_DST.w
+	move.w	d3,d1
+	subq.w	#1,d1
+c2_ligne:
+	move.w	a2,(a5)
+	move.b	d0,(a4)			; HOG, une ligne (les adresses continuent)
+	dbra	d1,c2_ligne
+	addq.l	#2,a0
+	addq.l	#2,a1
+	dbra	d7,c2_plan
+	dbra	d2,c2_bande
+c2_fin:
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; --------------------------------------------------------------
+; void plans23(const plans23_t *p) : ecran de titre (src/titre2p.inl) : plans 2-3 d'un rectangle d'une copie du fond
+;   (fond0b, 320 octets par ligne), par le Blitter : copie decalee de s pixels vers la droite (source a 2 plans, un
+;   groupe vide de chaque cote : FXSR) ou mise a zero (op 0). plans23_t : l source (groupe precedant le premier mot),
+;   l destination (plan 2 du premier groupe), w lignes, w mots par ligne et par plan (n), w s, w octets par ligne de la
+;   source, w op (0 zero, 3 copie). HOG, une ligne par transfert (comme objets.s).
+; --------------------------------------------------------------
+P23_SRC	=	0
+P23_DST	=	4
+P23_N	=	8
+P23_MOTS =	10
+P23_S	=	12
+P23_SPAS =	14
+P23_OP	=	16
+
+	.globl	_plans23
+_plans23:
+	movem.l	d2-d7/a2-a6,-(sp)
+	move.l	ARGS(sp),a6
+	move.w	P23_MOTS(a6),d3			; n
+	ble	p23_fin
+	move.w	P23_N(a6),d4
+	ble	p23_fin
+	moveq	#-1,d0
+	move.w	d0,C2_EM1.w
+	move.w	d0,C2_EM1+2.w
+	move.w	d0,C2_EM1+4.w
+	move.w	#4,C2_XI.w
+	move.w	P23_SPAS(a6),d0			; source : n + 1 lectures, n x 4 octets avant le saut de ligne
+	move.w	d3,d1
+	add.w	d1,d1
+	add.w	d1,d1
+	sub.w	d1,d0
+	move.w	d0,C2_YI.w
+	move.w	#8,C2_DXI.w
+	move.w	#320+8,d0			; destination : 320 - 8 (n - 1)
+	move.w	d3,d1
+	lsl.w	#3,d1
+	sub.w	d1,d0
+	move.w	d0,C2_DYI.w
+	move.w	d3,C2_XC.w
+	move.w	P23_S(a6),d0
+	or.w	#$80,d0				; FXSR, skew s
+	move.b	d0,C2_SKEW.w
+	tst.w	P23_OP(a6)
+	beq.s	p23_zero
+	move.w	#$0203,C2_HOP.w			; source seule, copie
+	bra.s	p23_go
+p23_zero:
+	move.w	#$0000,C2_HOP.w			; zero (ni source ni destination lues)
+p23_go:
+	move.l	P23_SRC(a6),a0
+	move.l	P23_DST(a6),a1
+	lea	C2_YC.w,a5
+	lea	C2_CTRL.w,a4
+	moveq	#1,d2
+	move.w	#$c0,d0
+	moveq	#1,d7				; plan 2, puis 3
+p23_plan:
+	move.l	a0,C2_SRC.w
+	move.l	a1,C2_DST.w
+	move.w	d4,d1
+	subq.w	#1,d1
+p23_ligne:
+	move.w	d2,(a5)
+	move.b	d0,(a4)
+	dbra	d1,p23_ligne
+	addq.l	#2,a0
+	addq.l	#2,a1
+	dbra	d7,p23_plan
+p23_fin:
+	movem.l	(sp)+,d2-d7/a2-a6
+	rts
+
+; --------------------------------------------------------------
+; void dirigeable_2p(const dirig_t *p) : ecran de titre (src/titre2p.inl) : le gros dirigeable mobile, ou le haut du grand
+;   arbre, dans le bandeau d'un tampon, apres les nuages, derriere le logo. Pour chaque groupe : A = plans 2-3 de l'objet (decale au pixel), L = plans 2-3 du logo
+;   seul ; m = pixels du dirigeable hors du logo ; plans 2-3 = L | (A & m), plans 0-1 (nuages) &= ~m. Les plans 2-3 sont
+;   ecrits dans tous les groupes : l'appelant n'efface que ce qui depasse du rectangle precedent.
+;   dirig_t : dst.l (bandeau, premier groupe), logo.l (L, meme groupe), src.l (A), h.w, n.w (groupes par ligne),
+;   dsaut.w, lsaut.w, ssaut.w (octets a ajouter en fin de ligne)
+; --------------------------------------------------------------
+DG_DST		=	0
+DG_LOGO		=	4
+DG_SRC		=	8
+DG_H		=	12
+DG_N		=	14
+DG_DSAUT	=	16
+DG_LSAUT	=	18
+DG_SSAUT	=	20
+	.globl	_dirigeable_2p
+_dirigeable_2p:
+	movem.l	d2-d7/a2-a4,-(sp)
+	move.l	40(sp),a4
+	move.l	DG_DST(a4),a0
+	move.l	DG_LOGO(a4),a2
+	move.l	DG_SRC(a4),a1
+	move.w	DG_H(a4),d6
+	subq.w	#1,d6
+	bmi	dg_fin
+	move.w	DG_N(a4),d7
+	subq.w	#1,d7
+	bmi	dg_fin
+dg_ligne:
+	move.w	d7,d5
+dg_groupe:
+	move.l	(a1)+,d0			; A
+	beq.s	dg_vide
+	move.l	d0,d2
+	swap	d2
+	or.w	d0,d2				; pixels de l'objet
+	move.l	(a2)+,d1			; L
+	beq.s	dg_libre
+	move.l	d1,d3
+	swap	d3
+	or.w	d1,d3
+	not.w	d3				; hors du logo
+	and.w	d3,d2				; m
+	beq.s	dg_cache			; (d1 = L)
+	move.w	d2,d3
+	swap	d3
+	move.w	d2,d3				; m:m
+	and.l	d3,d0
+	or.l	d1,d0
+	move.l	d0,4(a0)			; plans 2-3
+	not.l	d3
+	and.l	d3,(a0)				; plans 0-1
+	addq.l	#8,a0
+	dbra	d5,dg_groupe
+	bra.s	dg_finl
+dg_libre:
+	move.w	d2,d3				; pas de logo dans ce groupe
+	swap	d3
+	move.w	d2,d3
+	not.l	d3
+	and.l	d3,(a0)+
+	move.l	d0,(a0)+
+	dbra	d5,dg_groupe
+	bra.s	dg_finl
+dg_vide:
+	move.l	(a2)+,d1
+dg_cache:
+	addq.l	#4,a0
+	move.l	d1,(a0)+			; plans 2-3 = L
+	dbra	d5,dg_groupe
+dg_finl:
+	add.w	DG_DSAUT(a4),a0
+	add.w	DG_LSAUT(a4),a2
+	add.w	DG_SSAUT(a4),a1
+	dbra	d6,dg_ligne
+dg_fin:
+	movem.l	(sp)+,d2-d7/a2-a4
+	rts
+
+; --------------------------------------------------------------
+; void menu_2p(u8 *dst, const u16 *src, long h, long n) : texte du menu de l'ecran de titre (src/titre2p.inl) dans une
+;   copie du fond (320 octets par ligne), h lignes de n groupes. src, par groupe : l masque (0 : texte et bord), w plan 2
+;   (le texte : place 4).
+; --------------------------------------------------------------
+	.globl	_menu_2p
+_menu_2p:
+	movem.l	d2-d5,-(sp)
+	move.l	20(sp),a1
+	move.l	24(sp),a0
+	move.l	28(sp),d4
+	move.l	32(sp),d5
+	move.w	#320,d3
+	move.w	d5,d0
+	lsl.w	#3,d0
+	sub.w	d0,d3				; saut de ligne
+	subq.w	#1,d4
+	subq.w	#1,d5
+mn_ligne:
+	move.w	d5,d2
+mn_groupe:
+	move.l	(a0)+,d0
+	and.l	d0,(a1)+
+	and.l	(a1),d0
+	swap	d0
+	or.w	(a0)+,d0
+	swap	d0
+	move.l	d0,(a1)+
+	dbra	d2,mn_groupe
+	add.w	d3,a1
+	dbra	d4,mn_ligne
+	movem.l	(sp)+,d2-d5
+	rts
+
+; --------------------------------------------------------------
+; void menu_effacer(u8 *dst, const u8 *src, long h, long n) : h lignes de n groupes de fond0 dans une de ses copies
+; --------------------------------------------------------------
+	.globl	_menu_effacer
+_menu_effacer:
+	movem.l	d2-d5,-(sp)
+	move.l	20(sp),a1
+	move.l	24(sp),a0
+	move.l	28(sp),d4
+	move.l	32(sp),d5
+	move.w	#320,d3
+	move.w	d5,d0
+	lsl.w	#3,d0
+	sub.w	d0,d3
+	subq.w	#1,d4
+	subq.w	#1,d5
+me_ligne:
+	move.w	d5,d2
+me_groupe:
+	move.l	(a0)+,(a1)+
+	move.l	(a0)+,(a1)+
+	dbra	d2,me_groupe
+	add.w	d3,a0
+	add.w	d3,a1
+	dbra	d4,me_ligne
+	movem.l	(sp)+,d2-d5
+	rts
