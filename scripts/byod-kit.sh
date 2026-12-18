@@ -2,7 +2,7 @@
 # Dossier du convertisseur pour le joueur (docs/byod-1mo.md) : les outils de beast-ste-1m et ceux de beast-falcon qu'ils
 # utilisent, cote a cote, le programme (jeu/ : BEAST.PRG compresse, SOUTER.OVL) et le mode d'emploi. Aucune donnee du
 # jeu d'origine : le joueur les fait depuis ses disques (tools-py/install_1m.py).
-# Usage : scripts/byod-kit.sh [dossier]   (defaut build/byod/beast1m-convert)
+# Usage : scripts/byod-kit.sh [dossier]   (defaut build/byod/beast1m-convert ; et son zip, a cote : <dossier>.zip)
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 F="${BEAST_FALCON:-$HOME/Projets/beast-falcon}"
@@ -39,4 +39,8 @@ Floppies: write the three images to double-sided disks (80 tracks, 10 sectors) o
 emulator; insert disk 1 and run BEAST.PRG. Hard disk: copy the output folder without DISKS and run
 BEAST.PRG. A conversion takes a few minutes.
 FIN
+# zip a donner au joueur (le dossier a sa racine)
+Z="$D.zip"; rm -f "$Z"
+( cd "$(dirname "$D")" && zip -qrX "$Z" "$(basename "$D")" -x '*/__pycache__/*' '*.DS_Store' )
 echo "$D"
+echo "$Z"
