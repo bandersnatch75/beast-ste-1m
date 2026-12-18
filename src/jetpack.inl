@@ -148,7 +148,10 @@ static void jet_points()
 	s16 b = arbre_base();
 	if (a_zone == 9)
 	{
-		s16 j = b == JET9_BASE ? CH_J1EA : b == JET9_GROUPE ? CH_J1DC : b == JET9_CHATEAU ? CH_DEF : -1;
+		// (couleurs du chateau 16 px plus tot que l'original : notre fenetre de 320 px montre la porte de pierre des
+		//  la base $33e1, la sienne de 288 px seulement apres $33e8 ; un intervalle : la base avance de plus de 1 par tick ; boss
+		//  mort seulement : pendant le combat, la camera reste dans cet intervalle)
+		s16 j = b == JET9_BASE ? CH_J1EA : b == JET9_GROUPE ? CH_J1DC : (b == JET9_CHATEAU || (boss_mort && b >= JET9_CHATEAU - 8 && b < JET9_CHATEAU)) ? CH_DEF : -1;
 		if (j >= 0)
 			jet_couleurs(j);
 		else if ((enb[7].x == 0x6930 && enb[7].y == 0x2f) || (enb[8].x == 0x6930 && enb[8].y == 0x72))

@@ -846,9 +846,12 @@ changée (`decor_ver`), explosion du boss. Vérifié : identique au pixel à la 
 Profil (`SOUT2PF3`) : composition 14 centièmes de VBL par image au lieu de 129 ; reste l'écart des objets (92) et de la
 logique (plus de ticks par image).
 
-Vu en passant (déjà là avant, aussi dans le moteur collé et le 4 Mo, beast-ste) : à l'arrivée de la porte de pierre de la
-zone 9 (base `$3300`, ~1 800 VBL du script 36), un bloc de pixels faux (blanc, rouge, vert) au bord droit, en bas, dans les
-16 pixels au-delà de la fenêtre de l'original (288 px) ; la porte entière s'affiche juste. Pas corrigé.
+Corrigé (2026-12-18, aussi dans beast-ste) : à l'arrivée de la porte de pierre de la zone 9, un bloc aux couleurs
+fausses (blanc, rouge, vert) au bord droit, en bas. Ce sont les couleurs : l'original passe à celles du château à la
+base `$33e8`, quand la porte est encore juste hors de sa fenêtre de 288 px (x 305) ; notre écran de 320 px la montre dès
+`$33e1`, encore aux couleurs du boss. `jet_points` met celles du château 8 bases (16 px) plus tôt, boss mort seulement
+(pendant le combat la caméra reste dans cet intervalle), et sur un intervalle (la base avance de plus de 1 par tick).
+Images figées : seule la zone du bloc change.
 
 Exact (`scripts/compare2p.sh`, jumelles 4 Mo) : château XB-XN 0 à 96 px (le repli des couleurs du fond), XH-XK 1 600 à
 3 400 px (repli du gris clair 767 -> 444 du jetpack et des reflets), sans torche (WC) 0, sans logique (N1-N3) 0 à 96.
