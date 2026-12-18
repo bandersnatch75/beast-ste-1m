@@ -28,7 +28,7 @@ extern "C"
 	extern volatile u16 son_fini;
 }
 
-static const char VERSION_STE[] = "V0.5.1";	// (0.3.2-0.4 : meme numero que beast-falcon ; 0.5 : le STE seul)
+static const char VERSION_STE[] = "V0.6";	// (0.3.2-0.4 : meme numero que beast-falcon ; 0.5 : le STE seul)
 
 // XBIOS 5 (Setscreen du ST ; le 4e mot ne sert qu'au Falcon avec rez = 3)
 static inline void Setscreen(void *log, void *phys, s16 rez) { VsetScreen(log, phys, rez, 0); }

@@ -68,7 +68,7 @@ copies ici, qui citent des variantes qui n'existent plus dans ce depot). Etude e
   souter.cpp : relevees a chaque VBL) : A = feu, B = saut, C = saut puis coup de pied ; titre : touches 1-3 du joypad ;
   ecrans (chargement, crane, fin, intro) : A. `PAD=1 scripts/run.sh` : joypad A emule au clavier (`--joy2 keys`,
   `[Joystick2]` de hatari.cfg : fleches, Ctrl droit = A, B, C ; les fleches vont alors au joypad). Sans joypad : rien lu.
-- Version : `V0.5.1` (`VERSION_STE` de `src/ecrans.inl` : ecran de titre et ecran du materiel ; `readme.txt`) ; 0.3.2-0.4 :
+- Version : `V0.6` (2026-12-18 : 2 + 2 plans, titre anime, convertisseur ; `VERSION_STE` de `src/ecrans.inl` : ecran de titre et ecran du materiel ; `readme.txt`) ; 0.3.2-0.4 :
   meme numero que beast-falcon (reste en 0.4), 0.5 : les deux versions STE (2026-10-17). `readme.txt` (en anglais) :
   description, disquettes, commandes, credits.
 - `scripts/setup-tools.sh` : reinstalle AGT (`~/Projets/agtools`), le compilateur (`tools/cross-mint`) et EmuTOS

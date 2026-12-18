@@ -1,6 +1,6 @@
 ==============================================================================
           SHADOW OF THE BEAST - Atari STE port, 1 MB floppy version
-                              version 0.5.1
+                               version 0.6
 ==============================================================================
 
 A personal, non-distributed port of Shadow of the Beast (Amiga, Psygnosis /
@@ -42,6 +42,15 @@ Between levels: loading screens with the original scrolling texts.
   - colour monitor or TV (RGB, PAL 50 Hz);
   - a double-sided disk drive (three 800 KB disks: 80 tracks, 10 sectors).
 
+Making the game files: the game's data are not provided. They are made
+from your own copy of the original (Amiga), on a PC or a Mac, by the
+converter beast1m-convert.zip: two IPF images (DISK1.IPF, DISK2.IPF) or a
+WHDLoad install (Init, Disk.1, Disk.2), US or European release. Unzip it
+and run, with Python 3 (numpy, pillow and capstone):
+  python3 tools-py/install_1m.py <folder of your disks> <output folder>
+It writes the game for a hard disk and, in DISKS, the three disk images
+(see its README.TXT; about 30 seconds).
+
 Installation: write the three disk images BEAST1M1.ST, BEAST1M2.ST and
 BEAST1M3.ST to three double-sided disks (or use them in a floppy emulator).
 Insert disk 1 and run BEAST.PRG from the desktop. When the game needs
@@ -67,10 +76,11 @@ press.
                            entering a level, disks 2 and 3)
   PSY, REFL, TITRE .PCS    introduction screens (PhotoChrome images)
   TABL16.BIN               the introduction painting (16 colours)
-  PLAIN1M.BIN, OBJ1M.BIN   the plains and their objects (OBJZ*: per zone)
-  SOUTR1M, CHAT1M, JET1M   the caverns, the castle, the jetpack (with their
-  .BIN                     zone files SOUTZ*, CHATZ*)
-  PLFIN1M, OBJF1M .BIN     the final plains
+  TITRE1M.BIN              the title screen
+  PLAIN2P.BIN, OBJ2P1M.BIN the plains and their objects (OBJP*: per zone)
+  SOUTR2P, CHAT2P, JET2P   the caverns, the castle, the jetpack (with their
+  .BIN                     zone files SO2PZ*, CH2PZ*)
+  PLFIN2P, OBJF2P1M .BIN   the final plains
   CH*.BIN                  loading screens
   CRANE.BIN, FELIC.BIN     game over and congratulations screens
   SON*.BIN, SON*.COR       music and sound banks (one per level)
@@ -123,13 +133,15 @@ Below the BEAST logo, the DIFFICULTY selector:
   - Plains: hardware fine scrolling of the STE and a display list
     (Timer B) that changes the 16 colours from line to line, for the
     parallax background bands and the fence; hero, enemies and objects
-    drawn by the Blitter. To fit in 1 MB, the foreground trees are kept
-    only in the left forest and at the castle (the background follows
-    them there), the well is an object, and the hero's left-facing images
-    are mirrored when drawn.
+    drawn by the Blitter. Background and trees in 2 + 2 bitplanes: the
+    trees scroll over the background with a real parallax, in the whole
+    game. To fit in 1 MB, the well is an object, and the hero's
+    left-facing images are mirrored when drawn.
+  - Animated title screen (clouds, airship, the great tree).
   - Caverns, castle and jetpack: tile engine that only redraws what
-    changed (a still camera costs almost nothing); the well scrolls
-    vertically.
+    changed (a still camera costs almost nothing), in 2 + 2 bitplanes
+    with a real parallax (the jetpack: background scrolled with the
+    tiles); the well scrolls vertically.
   - Game logic at a fixed 50 Hz, like the PAL Amiga: the original speeds,
     timers and animations are kept as they are; display aims at 25
     frames/s, as on the Amiga.
@@ -144,7 +156,8 @@ Below the BEAST logo, the DIFFICULTY selector:
     loading screen text scrolls.
   - Floppy version: the files are spread over three disks; the program
     detects the disk in the drive by its boot sector and makes the TOS
-    read the new directory (no key to press).
+    read the new directory (no key to press); a disk swapped at the
+    wrong time is asked for again.
   - Mega STE: run at 16 MHz with its cache (25 frames/s almost
     everywhere); the PhotoChrome introduction has its own Mega STE
     timing.
