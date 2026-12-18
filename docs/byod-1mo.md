@@ -37,11 +37,14 @@ Adaptations des outils (le Makefile fait les memes fichiers, verifie octet pour 
 - `compacte.py` : `lzm_fichier` (outil C s'il existe, sinon `lzm.py`), `donnee` (`objets.h`, `objets_zones.bin` a cote de
   l'entree, sinon `build/data`).
 
-## Verifie (2026-12-18, WHDLoad NTSC, seule edition sur cette machine)
+## Verifie (2026-12-18)
 - avec la capture du proprietaire en image : les 50 fichiers identiques a ceux du Makefile (`emu/hd`,
   `build/disquettes/BEAST.PRG`), les trois disquettes au meme contenu (fichier par fichier ; seules les dates du
   repertoire different) ;
 - sans image : seul `TABL16.BIN` change (le tableau des disques) ; jeu lance depuis les trois disquettes produites
   (Hatari, TOS 1.62 et 2.06) : intro, tableau, ecran de titre.
-Reste : les IPF et l'edition PAL (pas sur cette machine) ; le Makefile refait aussi ses donnees avec ces outils
+- IPF de l'edition US : les memes fichiers que WHDLoad NTSC ;
+- IPF de l'edition europeenne (SPS 1357) : les memes sauf `SONPL1M.BIN` et `SONJE1M.BIN` (2 octets en fin
+  d'echantillons, comme dans beast-ste et sur Falcon) ; jeu lance depuis ses trois disquettes (TOS 1.62 et 2.06), titre.
+Le Makefile refait aussi ses donnees avec ces outils
 (`make` apres une modification des outils : memes fichiers, verifie).
