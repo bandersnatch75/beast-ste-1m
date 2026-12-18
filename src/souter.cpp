@@ -195,6 +195,7 @@ static zone_t zones[2];
 static s16 zone_k;								// jeu en cours
 static bool paquets;							// (1 Mo : paquets de zone, paquet_charger ; paquet en place)
 static char paquet_nom[] = "SOUTZ0.BIN";
+static u32 paquet_region, paquet_taille;		// (bloc CODE : decalage et taille de la region des paquets)
 static s16 paquet_charge = -1;
 static bool cles_invalides;						// (composer_fenetre : tuiles de la fenetre a relire)
 static u16 decor_ver;							// change avec la carte (composer_fenetre : rubans plus a jour)
@@ -282,6 +283,8 @@ static inline void prep_suivre(s16) { }
 #include "souter_ovl.h"
 #endif
 static void *alloc(s32 n) { return mem_alloc(n); }
+static void *tas_point() { return mem_alloc(0); }	// (fichier.h : un fichier relu, ses allocations rendues)
+static void tas_reprendre(void *p) { mem_rendre(p); }
 #else
 #ifdef MEM_ALLOCS								// (mesure : chaque allocation sur la console, lignes BENCH ; SOUT1MMJ)
 static s32 mem_total;
@@ -474,6 +477,8 @@ static bool charger(const char *nom)
 	{											//  bloc IMG, nombre de paquets, tuiles dans les paquets : compacte.py)
 		const u32 *pc = (const u32 *)(dat + offs[SO_CODE]);
 		u8 *region = (u8 *)img_dat + pc[0];
+		paquet_region = pc[0];
+		paquet_taille = pc[1];
 		paquets = true;
 		paquet_charge = -1;
 		memcpy(paquet_nom, nom[0] == 'C' ? CHATZ_NOM : SOUTZ_NOM, 5);	// (CHATZ0.BIN... : le chateau, sans tuiles)
@@ -534,20 +539,26 @@ static bool paquet_charger(s16 k)
 {
 	char *nom = paquet_nom;
 	nom[5] = (char)('0' + k);
-	long f = ouvrir(nom);
-	if (f < 0)
-		return false;
+	bool ok;
 	u32 t[4];									// region, "LZM1", taille, ecart
-	bool ok = Fread((short)f, 16, t) == 16 && t[1] == 0x4c5a4d31;
+	do
+	{
+		long f = ouvrir(nom);
+		if (f < 0)
+			return false;
+		long fl = Fseek(0, (short)f, 2) - 16;
+		Fseek(0, (short)f, 0);
+		ok = Fread((short)f, 16, t) == 16 && t[1] == 0x4c5a4d31	// (en-tete d'une autre disquette : rien ecrit hors
+			&& t[0] == paquet_region && t[3] + fl <= paquet_taille && t[2] <= paquet_taille	//  de la region)
+			&& Fread((short)f, fl, (u8 *)img_dat + t[0] + t[3]) == fl;
+		Fclose((short)f);
+	}
+	while (!disque_lu());						// (une autre disquette : demandee, le paquet relu)
 	if (ok)
 	{
 		u8 *d = (u8 *)img_dat + t[0];
-		long fl = Fread((short)f, 0x7fffffffL, d + t[3]);
-		ok = fl > 0;
-		if (ok)
-			lzm_depack(d + t[3], d, t[2]);
+		lzm_depack(d + t[3], d, t[2]);
 	}
-	Fclose((short)f);
 	paquet_charge = k;
 	return ok;
 }
@@ -1418,8 +1429,8 @@ static void f2_colonnes(f2_liste_t &o, s16 rg, s16 w0)
 	d[0] = 0;
 	*(s16 *)m = 0;
 }
-static f2_liste_t lis_vide = { 25, 0, { 0, 21, 0, 1, 0, 84, 0, 8 } };	// (une suite de 21 groupes,
-												//  aucun melange : compo_sout.s FC_SP, FC_MEL ; octets gros-boutistes)
+static const s16 lis_vide[72] = { 25, 0, 21, 1, 84, 8 };	// (une suite de 21 groupes, aucun melange :
+												//  compo_sout.s FC_SP, FC_MEL ; lu jusqu'au mot 70, le 0 qui finit les melanges)
 static void fond2_dessiner(s16 b, s16 cam, s16 y0, s16 fcol)
 {
 	static s16 a_cam[NB_TAMPONS], a_y[NB_TAMPONS], a_f[NB_TAMPONS];
@@ -1584,7 +1595,7 @@ static void fond2_dessiner(s16 b, s16 cam, s16 y0, s16 fcol)
 		if (!mb)
 		{
 			f2_morceau_t &r = p.r[nb++];
-			r.lis = lv ? &lis_vide : &lis[rg % 9];
+			r.lis = lv ? (const f2_liste_t *)lis_vide : &lis[rg % 9];
 			r.dst = ruban[b] + (u16)(RUBAN_LIGNE * pos) + 8 * w0;
 			if (lv)
 				copie_rect(fond_noir, 0, r.dst, RUBAN_LIGNE, 2 * NG, n);

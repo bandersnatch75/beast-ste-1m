@@ -49,6 +49,7 @@ struct ovl_t									// fourni par le jeu
 	u16 *son_avance_ms;
 	void (*son_prep)(u8 *fichier);				// (mixeur prepare)
 	void (*son_prep_arret)();
+	bool (*disque_lu)();						// (version disquettes : src/fichier.h)
 };
 
 struct ovl_exports_t							// fourni par le module
@@ -72,6 +73,7 @@ extern ovl_t *ovl;
 #define son_avance_ms (*ovl->son_avance_ms)
 #define son_prep (ovl->son_prep)
 #define son_prep_arret (ovl->son_prep_arret)
+#define disque_lu (ovl->disque_lu)
 #define liste_vbl (ovl->liste_vbl)
 #define liste_arret (ovl->liste_arret)
 #define liste_rien (ovl->liste_rien)

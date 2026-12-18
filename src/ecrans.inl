@@ -632,20 +632,22 @@ static bool tabl16_lire()
 	if (!tabl16)
 		return false;
 	bool ok = false;
-	long f = ouvrir("TABL16.BIN");
-	if (f >= 0)
+	u32 t[3];									// "LZM1", taille, ecart
+	long f;
+	do
 	{
-		u32 t[3];								// "LZM1", taille, ecart
+		f = ouvrir("TABL16.BIN");
+		if (f < 0)
+			break;
 		long n = Fseek(0, (short)f, 2) - 12;
 		Fseek(0, (short)f, 0);
-		if (Fread((short)f, 12, t) == 12 && t[0] == 0x4c5a4d31 && t[1] == 32032 && (long)t[2] + n <= TABL16_MAX
-			&& Fread((short)f, n, tabl16 + t[2]) == n)
-		{
-			lzm_depack(tabl16 + t[2], tabl16, 32032);
-			ok = true;
-		}
+		ok = Fread((short)f, 12, t) == 12 && t[0] == 0x4c5a4d31 && t[1] == 32032 && (long)t[2] + n <= TABL16_MAX
+			&& Fread((short)f, n, tabl16 + t[2]) == n;
 		Fclose((short)f);
 	}
+	while (!disque_lu());						// (une autre disquette : demandee, le fichier relu)
+	if (ok)
+		lzm_depack(tabl16 + t[2], tabl16, 32032);
 	if (!ok)
 	{
 		Mfree(tabl16);
@@ -806,28 +808,34 @@ static volatile u16 liste_crane[LISTE_ENTETE + 2];
 // demander sa disquette (version disquettes ; non : un fichier facultatif, la musique de fin)
 static long lire_dans(const char *nom, u8 *d, long max, bool demander = true)
 {
-	long f = demander ? ouvrir(nom) : Fopen(nom, 0);
-	if (f < 0)
-		return -1;
 	u32 tete[3];
-	long n;
-	if (Fread((short)f, 12, tete) == 12 && tete[0] == 0x4c5a4d31)	// "LZM1" : taille, ecart, flux
+	long n, e = 0;
+	bool lzm;
+	do
 	{
-		long flux = Fseek(0, (short)f, 2) - 12;
-		Fseek(12, (short)f, 0);
-		n = (long)tete[1];
-		long e = (long)tete[2];
-		if (n > max || e + flux > max || Fread((short)f, flux, d + e) != flux)
-			n = -1;
+		long f = demander ? ouvrir(nom) : Fopen(nom, 0);
+		if (f < 0)
+			return -1;
+		lzm = Fread((short)f, 12, tete) == 12 && tete[0] == 0x4c5a4d31;	// "LZM1" : taille, ecart, flux
+		if (lzm)
+		{
+			long flux = Fseek(0, (short)f, 2) - 12;
+			Fseek(12, (short)f, 0);
+			n = (long)tete[1];
+			e = (long)tete[2];
+			if (n > max || e + flux > max || Fread((short)f, flux, d + e) != flux)
+				n = -1;
+		}
 		else
-			lzm_depack(d + e, d, (u32)n);
+		{
+			Fseek(0, (short)f, 0);
+			n = Fread((short)f, max, d);
+		}
+		Fclose((short)f);
 	}
-	else
-	{
-		Fseek(0, (short)f, 0);
-		n = Fread((short)f, max, d);
-	}
-	Fclose((short)f);
+	while (demander && !disque_lu());			// (une autre disquette : demandee, le fichier relu ; pas pour le message
+	if (lzm && n >= 0)							//  de disque_demander lui-meme)
+		lzm_depack(d + e, d, (u32)n);
 	return n;
 }
 
@@ -1204,7 +1212,6 @@ static bool charg_fin()
 // tas, libre a ce moment : les allocations suivent la lecture du fichier) ; la disquette est cherchee toutes les
 // DISQUE_ATTENTE VBL.
 static const s32 DISQUE_MSG = CHARG_ZONE - 4096;	// DISQUE.BIN : a la fin de la zone (apres le fichier de l'ecran)
-static const s32 DISQUE_BOOT = DISQUE_MSG - 512;	// secteur de demarrage lu (Floprd)
 static const s16 DISQUE_ATTENTE = 25;
 extern "C" void disque_changement();			// (src/disque.s)
 
@@ -1227,14 +1234,50 @@ static bool disque_marqueur(s16 n)
 	return true;
 }
 
+static void disque_demander(s16 n, u8 *secteur);
 static bool disque_attendre()
 {
 	s16 n = disque_voulu;
 	if (n < 1 || n > 3 || disque_marqueur(n))	// (la bonne disquette est la : le fichier manque vraiment)
 		return false;
+	u16 secteur[256];							// (secteur de demarrage lu : sur la pile, pas de memoire en plus)
+	disque_demander(n, (u8 *)secteur);
+	return true;
+}
+
+// apres la lecture d'un fichier (fichier.h) : la disquette voulue est-elle toujours la ? Non : elle est demandee
+// (false : le fichier lu vient d'une autre, a relire)
+static bool disque_lu()
+{
+	static s16 lecteur = -1;					// (lance depuis le disque dur : rien a verifier)
+	if (lecteur < 0)
+		lecteur = (s16)Dgetdrv();
+	s16 n = disque_voulu;
+	u16 secteur[256];
+	if (lecteur != 0 || n < 1 || n > 3 || disque_dans_lecteur(n, (u8 *)secteur))
+		return true;
+	disque_demander(n, (u8 *)secteur);
+	return false;
+}
+
+static void disque_demander(s16 n, u8 *secteur)
+{
 	bool en_charg = vbl_texte == (void *)charg_vbl;	// (l'ecran de chargement est montre, son texte fini ou non)
+	if (!en_charg && !disque_ecran && !tas)		// (au lancement, l'intro : l'ecran du materiel en texte TOS, pas
+	{											//  encore de tas ni de nos interruptions)
+		char m[] = "\r\n  PLEASE INSERT DISK 0\r\n";
+		m[23] = (char)('0' + n);
+		(void)Cconws(m);
+		do
+			for (s16 k = 0; k < DISQUE_ATTENTE; k++)
+				Vsync();
+		while (!disque_dans_lecteur(n, secteur));
+		disque_changement();
+		return;
+	}
 	u8 *ecran = en_charg ? charg.ecran : disque_ecran ? disque_ecran : tas + ((tas_taille - CHARG_ZONE) & ~255);
 	u16 *msg = (u16 *)(ecran + DISQUE_MSG);
+	disque_changement();						// (le message de la disquette qui est la : son repertoire)
 	long nm = lire_dans("DISQUE.BIN", (u8 *)msg, 4096, false);
 	const u16 *bande = nm >= 2 + 3 * CHARG_TXT_H * CHARG_TXT_G * 2 ? msg + 1 + (n - 1) * CHARG_TXT_H * CHARG_TXT_G : 0;
 	static const u16 noir_msg[16] = { 0 };
@@ -1254,7 +1297,7 @@ static bool disque_attendre()
 	}
 	do
 		attendre_vbl(DISQUE_ATTENTE);
-	while (!disque_dans_lecteur(n, ecran + DISQUE_BOOT));
+	while (!disque_dans_lecteur(n, secteur));
 	disque_changement();						// (le GEMDOS relira son repertoire)
 	if (en_charg)
 	{
@@ -1272,7 +1315,6 @@ static bool disque_attendre()
 		attendre_vbl(1);
 		*(volatile u8 *)0xffff8260 = 0;			// (basse resolution)
 	}
-	return true;
 }
 #endif
 

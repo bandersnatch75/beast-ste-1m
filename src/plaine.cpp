@@ -486,6 +486,14 @@ static void *alloc(long n)
 	return tas ? mem_alloc(n) : (void *)Malloc(n);
 }
 static const long TAS_RESERVE = 4096;
+static void __attribute__((unused)) *tas_point() { return region_pos ? (void *)region_pos : tas ? (void *)(tas + tas_pos) : 0; }
+static void __attribute__((unused)) tas_reprendre(void *p)				// (fichier.h : un fichier relu, ses allocations rendues)
+{
+	if (region_pos)
+		region_pos = (u8 *)p;
+	else
+		tas_pos = (u8 *)p - tas;
+}
 
 #include "fichier.h"
 
@@ -670,12 +678,13 @@ static bool charger_objets()
 		u32 r;
 		if (f >= 0)
 		{
-			if (Fread((short)f, 4, &r) == 4)
+			bool lu = Fread((short)f, 4, &r) == 4;
+			Fclose((short)f);
+			if (lu && disque_lu())				// (sinon : une autre disquette, relue ; pas de region)
 			{
 				region_deb = (u8 *)ob_data + r;
 				region_fin = d + offs[OB_BLOC_DATA + 1];
 			}
-			Fclose((short)f);
 		}
 	}
 	return true;
@@ -2401,18 +2410,28 @@ static void objets_zone_suivre()
 	char nom[] = "OBJZ0.BIN";
 #endif
 	nom[4] = (char)('0' + zone);
-	long f = ouvrir(nom);						// (decalage de la region, puis un flux lzm : decompresse sur place, le flux
-	if (f >= 0)									//  lu a + ecart ; la region en tient compte, compacte.py)
+	for (;;)
 	{
+		long f = ouvrir(nom);					// (decalage de la region, puis un flux lzm : decompresse sur place, le flux
+		if (f < 0)								//  lu a + ecart ; la region en tient compte, compacte.py)
+			break;
 		u32 tete[4];							// region, "LZM1", taille, ecart
+		u8 *d = 0;
+		long flux = Fseek(0, (short)f, 2) - 16;
+		Fseek(0, (short)f, 0);
 		if (Fread((short)f, 16, tete) == 16 && tete[1] == 0x4c5a4d31)
 		{
-			u8 *d = (u8 *)ob_data + tete[0];
-			long flux = Fread((short)f, 0x7fffffffL, d + tete[3]);
-			if (flux > 0)
-				lzm_depack(d + tete[3], d, tete[2]);
+			d = (u8 *)ob_data + tete[0];		// (en-tete d'une autre disquette : rien ecrit hors de la region)
+			if (d != region_deb || d + tete[3] + flux > region_fin || d + tete[2] > region_fin
+				|| Fread((short)f, flux, d + tete[3]) != flux)
+				d = 0;
 		}
 		Fclose((short)f);
+		if (!disque_lu())						// (une autre disquette : demandee, le fichier relu)
+			continue;
+		if (d)
+			lzm_depack(d + tete[3], d, tete[2]);
+		break;
 	}
 	zone_objets = zone;
 }
@@ -3675,7 +3694,7 @@ static void mem_rendre(void *p)					// (module : la fin de sa derniere allocatio
 static ovl_t ovl_table = { mem_alloc, mem_rendre, son_init, son_vbl, son_musique, son_bruitage, son_fin, son_fondu, liste_vbl,
 	liste_arret, liste_rien, liste_mste, boucle_etalon, prof_temps, prof_demarrer, &liste_active, &liste_attente,
 	&liste_rythme, &liste_pal0, &liste_armee, liste_hist, &vbl_suite, &g_vbl, &joy1, key_states, &liste_delai, 0, &vbl_cmd, disque_attendre,
-	clavier_suivi, &bMegaSTE, &liste_tours, son_attente, &son_avance_ms, son_prep, son_prep_arret };
+	clavier_suivi, &bMegaSTE, &liste_tours, son_attente, &son_avance_ms, son_prep, son_prep_arret, disque_lu };
 static u8 *ovl_etat, *ovl_base;					// etat garde, et adresse du module quand il a ete pris
 static u32 ovl_etat_n;
 static bool ovl_etat_ok, ovl_nouvelle = true, ovl_cle2;
@@ -3705,6 +3724,9 @@ static bool ovl_etat_prendre()					// (au lancement, sous la marque du tas : la 
 
 bool souterrain(souter_param_t &p)
 {
+	s32 marque_ovl = tas_pos;
+relire:
+	tas_pos = marque_ovl;
 	long f = ouvrir(OVL_FICHIER);
 	if (f < 0)
 		return false;
@@ -3725,6 +3747,8 @@ bool souterrain(souter_param_t &p)
 		rn = Fread((short)f, tas_limite - tas_pos, r);
 	}
 	Fclose((short)f);
+	if (!disque_lu())							// (une autre disquette : demandee, le module relu)
+		goto relire;
 	if (!ok)
 		return false;
 	if (rn >= 4 && *(u32 *)r)

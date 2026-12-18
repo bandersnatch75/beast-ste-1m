@@ -870,6 +870,17 @@ Le château collé ne tenait plus sous TOS 2.06 (Hatari : retour à la plaine ap
 comparaison) ; en 2 + 2 il tient. Disquettes : 713 / 727 / 691 Ko. Vérifié sous Hatari : `BEAST1MC`, `BEAST1MK`,
 `BEAST1MD` (TOS 1.62 et 2.06), disquettes de `BEAST1DJ` sous TOS 1.62 (château sur la 3, jetpack sur la 2). Non vérifié :
 vraie machine, explosion de l'hydre dans le jeu complet.
-Vu en passant (pas corrigé) : insérer une autre disquette pendant la lecture de la plaine mène à l'écran de titre, qui
-échoue à lire TITRE1M.BIN et écrit quand même dans ses tampons (`charger_titre` rend `false`, `titre_bandeau` s'en sert) :
-erreur de bus.
+Corrigé (2026-12-18) : une autre disquette insérée pendant une lecture faisait planter le jeu (au lancement, ou
+plus tard : erreur de bus, ou adresse impaire au titre). Le VBL du TOS ne tourne pas pendant le jeu : le GEMDOS ne voit
+pas le changement et lit les secteurs de l'autre disquette avec le répertoire de la première ; les données fausses,
+décompressées, écrasaient la mémoire. Maintenant (`src/fichier.h`, lancé depuis le lecteur A seulement) : après chaque
+fichier lu et avant de s'en servir, `disque_lu` relit le secteur de démarrage ; une autre disquette : la bonne est
+demandée (`disque_demander`, au lancement par une ligne de texte TOS « PLEASE INSERT DISK n »), le fichier relu, ses
+allocations rendues (`tas_point`, `tas_reprendre`) ; les en-têtes qui placent des données dans une région (objets de
+zone, paquets des souterrains) sont bornés avant la lecture ; le module des souterrains relu avant d'être relogé
+(`disque_lu` passé par sa table). Coût : ~2 s de plus au lancement (titre à 7 200 VBL au lieu de 7 100, TOS 2.06).
+Mémoire : le programme a grossi de ~0,9 Ko ; regagnés dans le module (`lis_vide` réduite à 144 octets) : le mode B de
+l'arbre tient encore sous TOS 2.06 dans `BEAST1MD` (158 octets de marge). Le vrai jeu (`BEAST1M`, avec l'intro) a
+~0,7 Ko de code en plus que `BEAST1MD` : sous TOS 2.06 son mode B de l'arbre ne tenait probablement déjà plus avant
+(abandonné seul : même image, plus lent). Vérifié sous Hatari (TOS 1.62 et 2.06) : disquette 3 insérée à 700, 1 800 ou
+2 600 VBL, la 1 remise ensuite : pas d'erreur, le titre arrive ; sans échange : comme avant.
