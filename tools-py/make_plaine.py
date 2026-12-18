@@ -31,7 +31,7 @@ import sys
 
 import numpy as np
 
-FALCON = os.path.expanduser("~/Projets/beast-falcon")
+FALCON = os.environ.get("BEAST_FALCON") or os.path.expanduser("~/Projets/beast-falcon")   # (convertisseur : son dossier)
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
 from amiga_screen import line_palettes# noqa: E402
 from planar import planar_to_indices# noqa: E402

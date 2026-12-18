@@ -35,6 +35,31 @@ import tempfile
 import numpy as np
 
 LZM = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "lzm")
+
+
+def donnee(nom):
+    """Fichier fait par les generateurs : a cote de l'entree (build/data, ou les donnees du convertisseur du joueur),
+    sinon dans build/data du depot."""
+    p = os.path.join(ENTREE_DIR, nom)
+    return p if os.path.exists(p) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "data", nom)
+
+
+def lzm_fichier(contenu):
+    """Contenu -> fichier lzm (en-tete "LZM1" compris) : l'outil build/lzm (tools-c/lzm.c), ou dans le convertisseur du
+    joueur (sans compilateur) tools-py/lzm.py, au meme resultat ; les deux verifient la decompression sur place."""
+    if not os.path.exists(LZM):
+        import lzm
+        return lzm.compresser(contenu)
+    with tempfile.NamedTemporaryFile(delete=False) as t:
+        t.write(contenu)
+    sortie_t = t.name + ".lzm"
+    try:
+        subprocess.run([LZM, t.name, sortie_t], check=True, stdout=subprocess.DEVNULL)
+        return open(sortie_t, "rb").read()
+    finally:
+        os.unlink(t.name)
+        if os.path.exists(sortie_t):
+            os.unlink(sortie_t)
 NG = 40                     # groupes par ligne d'une version
 LIGNE = NG * 8              # octets
 
@@ -249,16 +274,7 @@ def plaine1m(d, fond_y0=FOND_Y0, finale=False, mur2p=None, pp2p=None):
 def lzm_flux(contenu):
     """Contenu -> flux lzm (outil build/lzm : verifie la decompression sur place) : (flux, place pour le
     decompresser sur place : max(taille, ecart + flux))."""
-    with tempfile.NamedTemporaryFile(delete=False) as t:
-        t.write(contenu)
-    sortie_t = t.name + ".lzm"
-    try:
-        subprocess.run([LZM, t.name, sortie_t], check=True, stdout=subprocess.DEVNULL)
-        c = open(sortie_t, "rb").read()
-    finally:
-        os.unlink(t.name)
-        if os.path.exists(sortie_t):
-            os.unlink(sortie_t)
+    c = lzm_fichier(contenu)
     assert c[:4] == b"LZM1"
     n_, ecart = struct.unpack(">LL", c[4:12])
     assert n_ == len(contenu)
@@ -513,7 +529,7 @@ def objets1m(d, une=2, prefixe="OBJZ"):
     variantes, objets1m4), prefixe : des fichiers de zone (None : OBJFIN.BIN, la zone 10 : toutes les images en
     memoire, ni region ni fichiers de zone)."""
     cst = {}
-    for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "data", "objets.h")):
+    for l in open(donnee("objets.h")):
         p_ = l.split()
         if len(p_) >= 3 and p_[0] == "#define" and p_[2].lstrip("-").isdigit():
             cst[p_[1]] = int(p_[2])
@@ -525,8 +541,7 @@ def objets1m(d, une=2, prefixe="OBJZ"):
     sans = set(range(cst["OB_HEROS"] + cst["OB_HEROS_NB"], cst["OB_HEROS"] + 2 * cst["OB_HEROS_NB"]))
     sans |= set(range(cst["OB_EXT"] + cst["OB_EXT_NB"], cst["OB_EXT"] + 2 * cst["OB_EXT_NB"]))
     if prefixe:
-        zones = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build", "data", "objets_zones.bin"),
-                     "rb").read()
+        zones = open(donnee("objets_zones.bin"), "rb").read()
         if nb > len(zones):              # (OBJ2P.BIN : sans les images riches de la fin ; bloc LIBRE : seulement les
             nb = len(zones)              #  couleurs de remplacement, [nombre de palettes][palette][3 mots])
             rep = blocs[0] = rep[:28 * nb]
@@ -574,16 +589,7 @@ def objets1m(d, une=2, prefixe="OBJZ"):
     # fichiers de zone compresses (lzm) ; la region doit tenir la decompression sur place (le flux lu a + ecart)
     comp, taille = {}, 0
     for z in (0, 4):
-        with tempfile.NamedTemporaryFile(delete=False) as t:
-            t.write(contenus[z])
-        sortie_t = t.name + ".lzm"
-        try:
-            subprocess.run([LZM, t.name, sortie_t], check=True, stdout=subprocess.DEVNULL)
-            comp[z] = open(sortie_t, "rb").read()
-        finally:
-            os.unlink(t.name)
-            if os.path.exists(sortie_t):
-                os.unlink(sortie_t)
+        comp[z] = lzm_fichier(contenus[z])
         assert comp[z][:4] == b"LZM1"
         n_, ecart = struct.unpack(">LL", comp[z][4:12])
         assert n_ == len(contenus[z])
@@ -669,12 +675,7 @@ def main():
         d = reduire(compacter("plaine", d), 4)
     elif genre != "brut":
         d = compacter(genre, d)
-    with tempfile.NamedTemporaryFile(delete=False) as t:
-        t.write(d)
-    try:
-        subprocess.run([LZM, t.name, sortie], check=True, stdout=subprocess.DEVNULL)
-    finally:
-        os.unlink(t.name)
+    open(sortie, "wb").write(lzm_fichier(d))
     print(f"{os.path.basename(sortie)} : {len(open(entree, 'rb').read())} -> {os.path.getsize(sortie)} octets")
 
 

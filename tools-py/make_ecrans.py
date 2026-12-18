@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-FALCON = os.path.expanduser("~/Projets/beast-falcon")
+FALCON = os.environ.get("BEAST_FALCON") or os.path.expanduser("~/Projets/beast-falcon")   # (convertisseur : son dossier)
 sys.path.insert(0, os.path.join(FALCON, "tools-py"))
 sys.path.insert(0, ICI)
 import make_assets as fa  # noqa: E402
@@ -102,7 +102,7 @@ def crane():
 def tableau16():
     """Le tableau de l'intro (make_intro.TABLEAU) en 16 couleurs du STE, sans tramage (le tableau tient sur la
     disquette 1 : 31 Ko compresse) ; la plus sombre en couleur 0 (bordures)."""
-    im = Image.open(make_intro.TABLEAU).convert("RGB").resize(make_intro.TABLEAU_TAILLE, Image.LANCZOS)
+    im = make_intro.tableau()
     t = (im.size[1] - 200) // 2
     im = im.crop((0, t, 320, t + 200))
     q0 = im.quantize(16, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)

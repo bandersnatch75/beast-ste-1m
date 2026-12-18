@@ -38,7 +38,8 @@ def analyse(mem):
     """Adresses de la banque, dans le code du lecteur : les deux boucles qui calculent les periodes de base
     (move.l #$369e99,d2), instruments puis bruitages : lea table(pc),a0 [adda.l #ecart,a0] lea boucles(pc),a5
     moveq #n-1,d1 -> (instr, nb, table_i), (ecart, adresse de l'adda.l, nb)."""
-    sys.path.insert(0, os.path.join(os.path.expanduser("~"), "Projets", "beast-falcon", "tools-py"))
+    sys.path.insert(0, os.path.join(os.environ.get("BEAST_FALCON") or os.path.expanduser("~/Projets/beast-falcon"),
+                                    "tools-py"))
     import rdisasm
     code, _, _ = rdisasm.explore(bytes(mem), [0x500, 0x50E, 0x51C, 0x52A, 0x538, 0x546, 0x554, 0x55E])
     pcs = sorted(code)
