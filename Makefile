@@ -368,7 +368,7 @@ $(HD)/SONCH1M.BIN: $(FALCON_DATA)/sound_castle.bin tools-py/son_demi.py
 $(HD)/SONJE1M.BIN: $(FALCON_DATA)/sound_jetpack.bin tools-py/son_demi.py
 	$(PY) tools-py/son_demi.py $< $@
 $(HD)/SONIN1M.BIN: $(FALCON_DATA)/sound_intro.bin tools-py/son_demi.py build/lzm
-	$(PY) tools-py/son_demi.py $< build/data/SONIN1M.BIN
+	$(PY) tools-py/son_demi.py $< build/data/SONIN1M.BIN --seuls 3,7,8	# (les instruments sans aigus seuls)
 	build/lzm build/data/SONIN1M.BIN $@ >/dev/null	# (disquette 1 : compresse, ~3 Ko de moins ; lire_fichier)
 $(HD)/SONPLAIN.BIN: $(FALCON_DATA)/sound_plain.bin
 	cp $< $@

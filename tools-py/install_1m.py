@@ -149,7 +149,8 @@ def ecrire_jeu(env, donnees, sortie):
             print(f"    {nom} ({time.time() - t:.0f} s)", flush=True)
         for nom, banque, lzm_ in DEMI:
             brut = os.path.join(donnees, nom)
-            outil(env, o % "son_demi.py", os.path.join(donnees, f"sound_{banque}.bin"), brut)
+            outil(env, o % "son_demi.py", os.path.join(donnees, f"sound_{banque}.bin"), brut,
+                  *(["--seuls", "3,7,8"] if banque == "intro" else []))       # (Makefile : SONIN1M.BIN)
             if lzm_:
                 open(os.path.join(tmp, nom), "wb").write(compacte.lzm_fichier(open(brut, "rb").read()))
             else:

@@ -19,7 +19,13 @@ lues relativement a la fin des instruments, pointeur $16e4(a3) = fin + 64 ; le b
 des bruitages (l'ecart `adda.l #$13f40,a0` du lecteur corrige) : l'ordre de l'original, resserre. Code du lecteur
 inchange : les corrections (SONPLAIN.COR) restent valables.
 
-Usage : son_demi.py BANQUE.BIN sortie.bin
+Intro (SONIN1M.BIN, 2026-12-19, choix du proprietaire apres ecoute) : seuls les instruments sans aigus et sans boucle
+(3, 7, 8 : au plus 2 % d'ecart dans le mixeur, contre 21-32 % pour les autres) passent a mi-frequence (`--seuls`) : la
+banque tient sur la disquette 1, la musique est presque celle de la version 4 Mo (enregistrements compares : 23 dB de
+rapport signal / erreur, 1,4 dB avant). L'instrument 6, lui aussi sans aigus, a une boucle : divise, sa boucle se decale
+d'un octet et toute la musique s'en eloigne (1,5 dB).
+
+Usage : son_demi.py BANQUE.BIN sortie.bin [--seuls i,j,...]   (--seuls : ces instruments seulement, les autres tels quels)
 """
 import os
 import struct
@@ -102,15 +108,21 @@ def aigu(d):
     return e[len(e) // 2:].sum() > e[:len(e) // 2].sum()
 
 
-def entree(lg, f, d):
-    if f < SEUIL or aigu(d):
+SEULS = None                             # (--seuls : rangs des instruments a diviser ; None : tous)
+
+
+def entree(lg, f, d, rang=None):
+    if f < SEUIL or aigu(d) or (SEULS is not None and rang not in SEULS):
         return struct.pack(">IH", lg, f) + d, None
     d2 = demi(d)
     return struct.pack(">IH", len(d2), frequence_demi(f)) + d2, (f, lg, len(d2))
 
 
 def main():
+    global SEULS
     src, dst = sys.argv[1:3]
+    if "--seuls" in sys.argv:
+        SEULS = {int(x) for x in sys.argv[sys.argv.index("--seuls") + 1].split(",")}
     img = open(src, "rb").read()
     mem = bytearray(BASE) + bytearray(img)
     (INSTR, NB_INSTR, TABLE_I), br = analyse(mem)
@@ -131,7 +143,7 @@ def main():
     assert fin_b <= len(mem) and SEQ0 <= SEQ1
     out = bytearray(mem[:INSTR])
     for i, (lg, f, d) in enumerate(instr):
-        e, info = entree(lg, f, d)
+        e, info = entree(lg, f, d, i)
         out += e
         if info:
             b = struct.unpack(">I", out[TABLE_I + 12 * i + 4:TABLE_I + 12 * i + 8])[0]

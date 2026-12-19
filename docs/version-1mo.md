@@ -884,3 +884,15 @@ l'arbre tient encore sous TOS 2.06 dans `BEAST1MD` (158 octets de marge). Le vra
 ~0,7 Ko de code en plus que `BEAST1MD` : sous TOS 2.06 son mode B de l'arbre ne tenait probablement déjà plus avant
 (abandonné seul : même image, plus lent). Vérifié sous Hatari (TOS 1.62 et 2.06) : disquette 3 insérée à 700, 1 800 ou
 2 600 VBL, la 1 remise ensuite : pas d'erreur, le titre arrive ; sans échange : comme avant.
+
+## Musique de l'intro presque comme en 4 Mo (2026-12-19, demande du proprietaire : "tres degradee")
+Enregistrements de l'intro (`scripts/son.sh`, TOS 1.62) compares a la version 4 Mo de beast-ste (rapport signal / erreur
+sur 20 s, apres alignement) : V0.6 1,4 dB ; mixage de chaque trame seul 1,4 dB (8,6 dB d'ecart avec la V0.6 : peu) ;
+echantillons complets et mixage de chaque trame 23,7 dB. La perte venait des echantillons a mi-frequence.
+- `INTRO_DEMI` (ecrans.inl, defaut 0) : l'intro mixe chaque trame (`_son_demi` mis a 0 pour son `son_init`, puis remis :
+  le jeu reste a mi-frequence) ; aucun trou ni craquement (le mixage tient dans le temps libre de PhotoChrome).
+- `SONIN1M.BIN` : `son_demi.py --seuls 3,7,8` : seuls les instruments sans aigus et sans boucle sont divises (au plus 2 %
+  d'ecart dans le mixeur ; les autres 21-32 %). L'instrument 6, sans aigus mais en boucle, eloignait toute la musique
+  (1,5 dB) : garde entier. Resultat : 23,0 dB ; 175 Ko compresse au lieu de 106.
+- Disquette 1 : 788 Ko sur 793 (5 Ko libres). Memoire : intro complete sous TOS 1.62 et 2.06 (echantillons complets
+  essayes aussi : 201 Ko, ils tiennent). Le titre arrive ~10 s plus tard depuis les disquettes (lecture de la banque).

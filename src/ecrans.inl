@@ -759,7 +759,14 @@ static void intro()
 #ifndef INTRO_FREQ
 #define INTRO_FREQ 0							// 6258 Hz (12517 : le mixage ne tient plus dans le temps libre de
 #endif											//  l'affichage PhotoChrome : 68000 sature, voir docs/ecrans-ste.md)
+#ifndef INTRO_DEMI
+#define INTRO_DEMI 0							// mixage de chaque trame pendant l'intro (2026-12-19 ; 1 : une sur deux,
+#endif											//  comme le jeu ; docs/version-1mo.md)
+	extern u16 son_demi_intro __asm__("_son_demi");
+	u16 demi_jeu = son_demi_intro;
+	son_demi_intro = INTRO_DEMI;
 	son_init(intro_son, intro_corr, intro_t_corr / 6, son_tampons, INTRO_FREQ);
+	son_demi_intro = demi_jeu;					// (pris par son_init : le reste du jeu garde le sien)
 	son_musique(0);
 #ifndef INTRO_SON
 #define INTRO_SON 1

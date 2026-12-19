@@ -79,6 +79,7 @@ marais, partie).
 - Restent : apres REFL ~550 VBL (TITRE et le tableau, `intro_paire2`) ; avant chaque ecran de chargement 150-225 VBL
   (le fichier de l'ecran lui-meme).
 - (2026-12-17 : TITRE1M.BIN, 9,6 Ko, remplace TITREL.BIN et FONDH1M.BIN ; disquette 1 : 703 Ko.)
+- Disquette 1 : 5 Ko libres depuis la musique de l'intro presque complete (2026-12-19, SONIN1M.BIN 175 Ko, docs/version-1mo.md).
 - Place sur la disquette 1 : aussi FONDH1M.BIN (7 -> 2,4 Ko) et les banques son SONIN1M, SONPL1M (-3 Ko chacune)
   compresses (lus par lire_fichier ; 18 octets de plus en memoire) : 745 Ko sur 793.
 
